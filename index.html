@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Levy · Protótipo funcional</title>
+<meta name="claude:search" content="Protótipo funcional do app Game Levy: termos, código da escola, home com anéis do dia e cidade, mapa da trilha e uma jornada com personagens animados que reagem a cada resposta (parado, acerto, erro), quiz com cronômetro, completar frase, ligar pares, classificar arrastando, Tributos Match jogável, quebra-cabeça e Liga da Turma. Parece um app educativo no estilo Duolingo dentro de um celular simulado, com um painel que mostra a máquina de estados.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: client demo of a playful learning app, tidy and warm
+   IDEA: the real app running on a phone, with its "brain" (state machine) on the desk beside it
+   PICTURE: the phone, large; characters animated inside every question
+   COLOUR and TYPE: Game Levy greens #27521D/#4CA83B, sun #FFC633, sky #69ADDA; Nunito
+   LAYOUT: panel left, phone right; panel under the phone below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#E9F0E5,#0f1a0c);--ink:light-dark(#1d2a1a,#e7f1e3);--muted:light-dark(#5d6b5a,#a9b8a5);--line:light-dark(#d5e2cf,#2b3b26);--card:light-dark(#fff,#162313);--g:#27521D;--l:#4CA83B;--sun:#FFC633;--or:#ED900F;--red:#E5484D;--sky:#69ADDA;--navy:#0F4561}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,370px) auto;gap:clamp(20px,4vw,56px);justify-content:center;align-items:start;padding:clamp(16px,3vw,36px) max(4vw,16px)}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.panel{order:2}}
+.panel h1{font-size:32px;line-height:1.05;margin:0 0 8px;font-weight:900;color:light-dark(var(--g),#cfeec5);text-wrap:balance}
+.panel>p{margin:0 0 14px;color:var(--muted);font-weight:700}
+.box{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:12px}
+.box h2{font-size:14px;margin:0 0 8px;font-weight:900;color:light-dark(#4CA83B,#8fd57f)}
+.sm{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.st{padding:7px 11px;border-radius:12px;border:2px solid var(--line);font-weight:900;font-size:14px;transition:.25s}
+.st.on{background:var(--sun);border-color:var(--or);color:#5C3800;transform:scale(1.06)}
+.st.ok.on{background:#D7F2CF;border-color:var(--l);color:var(--g)}.st.bad.on{background:#FDE7E8;border-color:var(--red);color:#B3261E}
+.ar{color:var(--muted);font-weight:900}
+.who{font-size:13px;font-weight:800;color:var(--muted);margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{border-radius:14px;padding:8px;text-align:center;background:light-dark(#F5F7F2,#1d2d19)}
+.stat b{display:block;font-size:24px;line-height:1.1;font-weight:900}.stat span{font-size:13px;color:var(--muted);font-weight:800}
+.log{font-size:13px;color:var(--muted);font-weight:700;max-height:92px;overflow:auto;margin:8px 0 0;padding:0;list-style:none}
+.log li{padding:2px 0;border-top:1px dashed var(--line)}
+.lane b{font-size:13px;font-weight:900;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.chips button{font-weight:800;font-size:13px;border:2px solid var(--line);background:var(--card);border-radius:10px;padding:6px 9px;min-height:36px;cursor:pointer}
+.chips button.cur{background:var(--g);border-color:var(--g);color:#fff}
+.why .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.why .tags span{font-size:12px;font-weight:900;border-radius:999px;padding:3px 9px;background:light-dark(#E3F5DE,#1f3a18);color:light-dark(#27521D,#bfe8b3)}
+.why .tags span.ask{background:light-dark(#FFF4D6,#3a2f10);color:light-dark(#8A5A00,#ffd98a)}
+.why p{margin:0 0 6px;font-size:14px;font-weight:700;line-height:1.45}
+.why .ref{font-size:12px;color:var(--muted);font-weight:700}
+.why details{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:13px;font-weight:700}
+.why summary{cursor:pointer;font-weight:900;color:light-dark(#27521D,#cfeec5);min-height:28px}
+.why details p{font-size:13px}
+.pbtn{font-weight:900;font-size:14px;border:0;border-radius:14px;padding:10px 14px;min-height:44px;cursor:pointer;background:var(--g);color:#fff;box-shadow:0 4px 0 #163010}
+.pbtn:focus-visible,.chips button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.hero{padding:clamp(16px,3vw,36px) max(4vw,16px) 8px;max-width:1080px;margin:auto}
+.hr-card{background:var(--card);border:2px solid var(--line);border-radius:28px;overflow:hidden}
+.hr-body{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;padding:28px 32px 8px;min-height:440px;font-size:16px;font-weight:700;line-height:1.5}
+@media(max-width:760px){.hr-body{grid-template-columns:1fr;padding:20px}.hr-side{display:none}}
+.hr-body.in{animation:dkin .35s ease}.hr-body.in.back{animation-name:dkback}
+.hr-main h2{font-size:30px;line-height:1.1;margin:4px 0 14px;font-weight:900;color:light-dark(var(--g),#e7f1e3);text-wrap:balance}
+.hr-main p{margin:0 0 10px}.hr-main .lead{font-size:18px}.hr-main .hint{font-size:14px;color:var(--muted)}
+.hr-main .cmp>div,.hr-main .hrow,.hr-main .imp li{font-size:15px}.hr-main .cmp b{font-size:15px}
+.hr-main .octl .oh,.hr-main .orow{grid-template-columns:1fr 80px 80px}.hr-main .orow b{font-size:15px}.hr-main .orow small{font-size:13px}
+.hfig-a{margin:0;text-align:center}.hfig-a img{width:220px;height:220px;border-radius:50%;object-fit:cover;border:6px solid light-dark(#E3F5DE,#1f3a18);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.hfig-a figcaption{margin-top:12px;font-size:14px;color:var(--muted)}.hfig-a figcaption b{display:block;font-size:20px;color:var(--ink)}.hfig-a small{display:block;font-size:11px;margin-top:6px;opacity:.7}
+.hfig{width:220px;display:block;margin:auto}.hemo{font-size:120px;text-align:center;line-height:1.6}
+.hfaces{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0}.hfaces span{display:flex;flex-direction:column;align-items:center;gap:6px;width:96px;text-align:center;font-size:13px;line-height:1.2}
+.hfaces img{width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid light-dark(#E3F5DE,#1f3a18)}
+.hr-nav{display:flex;align-items:center;gap:12px;padding:10px 32px 22px}
+.hr-main .pbtn{margin-top:6px}
+.hr-down{display:block;width:max-content;margin:14px auto 0;font-weight:900;color:light-dark(var(--g),#cfeec5);text-decoration:none;padding:8px 16px;border-radius:999px;border:2px solid var(--line)}
+.dk-head{padding:12px 16px 0}.dk-head span{display:block;font-size:12px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.dk-head b{font-size:22px;font-weight:900;color:light-dark(var(--g),#e7f1e3)}
+.dk-body{min-height:300px}.try{margin-bottom:8px}
+.teo li{display:grid;grid-template-columns:44px 1fr;gap:10px;border-left:0;padding:0}
+.tface img{width:44px;height:44px;border-radius:50%;object-fit:cover}
+.hero{min-height:100dvh;display:flex;flex-direction:column;max-width:none;padding-bottom:14px}
+.hr-card{flex:1;display:flex;flex-direction:column;width:100%;max-width:1320px;margin:0 auto}
+.hr-body{flex:1;align-content:center;align-items:center}
+.from{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:15px;color:var(--muted);margin-bottom:12px}.from span{border-radius:999px;padding:4px 12px;background:light-dark(#F1F1EC,#22261f);color:var(--ink)}.from .to{background:var(--l);color:#fff}.from i{font-style:normal;font-size:22px;color:var(--l)}
+.pz-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:760px){.pz-grid{grid-template-columns:1fr 1fr}}
+.pz-card{text-align:left;border:2px solid var(--line);background:light-dark(#F5F9F2,#1b2a17);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:4px;cursor:pointer;font-size:14px;font-weight:700;line-height:1.35;transition:transform .15s,border-color .15s}
+.pz-card:hover{transform:translateY(-3px);border-color:var(--l)}.pz-card:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.pz-card .pz-e{font-size:30px}.pz-card b{font-size:18px;color:light-dark(var(--g),#e7f1e3)}.pz-card u{text-decoration:none;font-weight:900;color:light-dark(#4CA83B,#8fd57f);margin-top:auto;padding-top:4px}
+.sndb{float:right;font-size:12px;font-weight:900;border:2px solid var(--line);background:transparent;border-radius:999px;padding:2px 10px;cursor:pointer;color:var(--muted)}
+/* apresentação do painel */
+.smh{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:700}
+.deck{padding:0;overflow:hidden}
+.dk-tabs{display:flex;gap:4px;padding:6px;background:light-dark(#EEF4EA,#1b2a17)}
+.dk-tabs button{flex:1 1 0;border:0;border-radius:12px;padding:8px 10px;min-height:40px;font-weight:900;font-size:13px;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dk-tabs #dk-geral{flex:0 0 auto}
+.dk-tabs button[aria-pressed=true]{background:var(--card);color:light-dark(var(--g),#cfeec5);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.dk-tabs button:focus-visible,.dk-btn:focus-visible,.dk-dots button:focus-visible,.dk-body button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.dk-body{padding:14px 16px 4px;min-height:330px;font-size:14px;font-weight:700;line-height:1.45}
+.dk-body.in{animation:dkin .3s ease}.dk-body.in.back{animation-name:dkback}
+@keyframes dkin{from{opacity:0;transform:translateX(16px)}}@keyframes dkback{from{opacity:0;transform:translateX(-16px)}}
+.dk-k{font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:light-dark(#4CA83B,#8fd57f)}
+.dk-body h3{font-size:22px;line-height:1.15;margin:2px 0 10px;font-weight:900;color:light-dark(var(--g),#e7f1e3);text-wrap:balance}
+.dk-body p{margin:0 0 8px}.dk-body p.lead{font-size:16px}
+.dk-body .hint{font-size:13px;color:var(--muted)}
+.try{border-radius:14px;padding:10px 12px;background:light-dark(#FFF4D6,#3a2f10);color:light-dark(#5C3800,#ffe2a6)}
+.try b{display:block;font-size:13px;margin-bottom:2px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.cmp>div{border-radius:14px;padding:10px;background:light-dark(#E3F5DE,#1f3a18);font-size:13px}
+.cmp>div.neg{background:light-dark(#F1F1EC,#22261f)}
+.cmp b{display:block;font-size:13px;margin-bottom:4px;color:light-dark(var(--g),#cfeec5)}.cmp>div.neg b{color:var(--muted)}
+.achip{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:900;white-space:nowrap;background:color-mix(in srgb,var(--c) 18%,transparent);border:1.5px solid color-mix(in srgb,var(--c) 60%,transparent);color:light-dark(color-mix(in srgb,var(--c) 55%,#000),color-mix(in srgb,var(--c) 55%,#fff))}
+.teo{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+
+.teo small{font-size:12px;color:var(--muted);font-weight:800;margin-left:6px}.teo p{margin:4px 0 0}
+.steps,.lv{margin:0 0 8px;padding-left:20px}.steps li,.lv li{margin-bottom:5px}
+.inv{list-style:none;margin:0;padding:0}.inv li{margin-bottom:6px}
+.who5{list-style:none;margin:0;padding:0;display:grid;gap:8px}.who5 li{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:start}.who5 .achip{justify-self:start}
+.octl .oh,.orow{display:grid;grid-template-columns:1fr 58px 64px;gap:6px;align-items:center}
+.oh span{font-size:11px;font-weight:900;color:var(--muted);text-align:center}
+.orow{padding:4px 0;border-top:1px dashed var(--line)}.orow.dark{opacity:.75}
+.orow b{display:block;font-size:13px;line-height:1.2}.orow small{display:block;font-size:11px;color:var(--muted);line-height:1.2}
+.dots5{display:flex;gap:3px;justify-content:center}.dots5 i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.hrow{padding:5px 0;border-top:1px dashed var(--line);font-size:13px;line-height:1.3}
+.hrow small{color:var(--muted)}.hh{color:var(--muted)}.hp{color:light-dark(var(--g),#bfe8b3)}
+.hh span,.lvtag{display:inline-block;border-radius:999px;padding:0 7px;font-size:11px;font-weight:900;margin-right:4px}
+.lvtag{display:table;margin-top:6px}
+.lv0{background:#FDE7E8;color:#B3261E}.lv1{background:#FFE9D1;color:#8A4B00}.lv2{background:#FFF4D6;color:#7A5600}.lv3{background:#D7F2CF;color:#27521D}
+.imp{list-style:none;margin:0 0 8px;padding:0;counter-reset:n}
+.imp li{counter-increment:n;display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:4px 0;font-size:13px;line-height:1.3}
+.imp li::before{content:counter(n);width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:900;background:light-dark(#E3F5DE,#1f3a18);color:light-dark(var(--g),#bfe8b3)}
+.imp button{border:2px solid var(--l);background:transparent;border-radius:10px;padding:4px 12px;min-height:34px;font-weight:900;font-size:12px;color:light-dark(var(--g),#cfeec5);cursor:pointer}
+.dk-nav{display:flex;align-items:center;gap:8px;padding:8px 12px 12px}
+.dk-btn{border:2px solid var(--line);background:var(--card);border-radius:12px;min-height:44px;min-width:44px;font-weight:900;cursor:pointer}
+.dk-btn.pri{background:var(--g);border-color:var(--g);color:#fff;padding:0 14px}.dk-btn:disabled{opacity:.4;cursor:default}
+.dk-dots{display:flex;gap:5px;flex:1;flex-wrap:wrap;justify-content:center}
+.dk-dots button{width:9px;height:9px;padding:0;border:0;border-radius:5px;background:var(--line);cursor:pointer;transition:width .2s}
+.dk-dots button[aria-current]{background:var(--l);width:20px}
+</style>
+<section class="hero" id="hero" aria-label="Diagnóstico geral">
+  <div class="hr-card"><div id="hr-body" class="hr-body" aria-live="polite"></div>
+  <div class="hr-nav"><button id="hr-prev" class="dk-btn" aria-label="Slide anterior">←</button><div id="hr-dots" class="dk-dots"></div><button id="hr-next" class="dk-btn pri">Próximo →</button></div></div>
+  <a class="hr-down" href="#vp" onclick="event.preventDefault();document.querySelector('.wrap').scrollIntoView({behavior:'smooth'})">↓ Testar o app</a>
+</section>
+<div class="wrap">
+<aside class="panel">
+  <h1>Game Levy · protótipo funcional</h1>
+  <p>Use o celular como se fosse o app. A cada tela, este painel mostra o que mudou e por que funciona.</p>
+  <section class="box deck" id="deck" aria-label="O que mudou nesta tela">
+    <div class="dk-head"><span>Esta tela</span><b id="dk-title"></b></div>
+    <div id="dk-body" class="dk-body" aria-live="polite"></div>
+    <div class="dk-nav"><button id="dk-prev" class="dk-btn" aria-label="Anterior">←</button><div id="dk-dots" class="dk-dots"></div><button id="dk-next" class="dk-btn pri" aria-label="Próximo">→</button></div>
+  </section>
+  <div class="box">
+    <h2>Como os personagens reagem</h2>
+    <p class="smh">O guia muda de expressão a cada resposta e depois volta ao normal.</p>
+    <div class="sm" aria-live="polite"><span class="st on" id="s-idle">Parado</span><span class="ar">→</span><span class="st ok" id="s-success">Acerto</span><span class="ar">/</span><span class="st bad" id="s-fail">Erro</span><span class="ar">→ Parado</span></div>
+    <div class="who" id="who">Guia: Alex · Trilha 2</div>
+    <ul class="log" id="log"></ul>
+  </div>
+  <div class="box"><h2>Sessão <button class="sndb" id="snd" aria-pressed="true">🔊 Som ligado</button></h2>
+    <div class="stats"><div class="stat"><b id="p-tupis">125</b><span>Tupis</span></div><div class="stat"><b id="p-combo">×0</b><span>Combo</span></div><div class="stat"><b id="p-acertos">0/0</b><span>Acertos</span></div></div>
+  </div>
+  <div class="box"><h2>Ir para</h2><div id="lanes"></div><button class="pbtn" id="restart">Recomeçar do zero</button></div>
+</aside>
+
+<style>
+.phone{position:relative;width:min(390px,calc((100dvh - 40px)*.45),94vw);aspect-ratio:360/800;border-radius:44px;background:#111;padding:10px;box-shadow:0 30px 60px -20px rgba(20,40,10,.45)}
+@media(max-width:900px){.phone{width:min(390px,94vw);margin:auto}}
+.screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#F5F7F2}
+.vp{position:absolute;left:0;top:0;width:360px;height:800px;transform-origin:0 0;color:#222227;font-size:16px;line-height:1.35}
+.page{position:absolute;inset:0;display:flex;flex-direction:column;background:#F5F7F2;animation:in .28s ease}
+@keyframes in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.sb{height:32px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-weight:700;font-size:14px}
+.body{flex:1;display:flex;flex-direction:column;gap:12px;padding:6px 20px 18px;overflow:auto;scrollbar-width:none}
+.body::-webkit-scrollbar{display:none}
+.row{display:flex;gap:10px;align-items:center}.grow{flex:1}
+.t-xl{font-size:26px;font-weight:900;line-height:1.12}.t-l{font-size:20px;font-weight:900;line-height:1.2}.t-m{font-size:17px;font-weight:800}.t-s{font-size:14px;font-weight:700;color:#5d6b5a}.t-xs{font-size:12px;font-weight:900;letter-spacing:.02em}
+.card{background:#fff;border-radius:20px;padding:14px}
+.btn{display:block;width:100%;border:0;border-radius:16px;min-height:54px;font-size:17px;font-weight:900;color:#fff;background:var(--g);box-shadow:0 4px 0 #163010;cursor:pointer;transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #163010}
+.btn.sec{background:#fff;color:var(--g);border:2px solid #CFE2CB;box-shadow:0 4px 0 #CFE2CB}
+.btn.sun{background:var(--sun);color:#5C3800;box-shadow:0 4px 0 var(--or)}
+.btn.red{background:var(--red);box-shadow:0 4px 0 #A32D2D}
+.btn[disabled]{background:#E4E4E4;color:#9AA09A;box-shadow:0 4px 0 #D3D3D3;cursor:not-allowed}
+.link{background:none;border:0;font-weight:900;color:var(--g);font-size:15px;cursor:pointer;min-height:40px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:2px solid #E4E4E4;background:#fff;border-radius:16px;padding:13px 16px;font-size:17px;font-weight:800;box-shadow:0 4px 0 #E4E4E4;cursor:pointer}
+.opt.sel{border-color:var(--sky);background:#E6F2FB;box-shadow:0 4px 0 var(--sky);color:var(--navy)}
+.opt.ok{border-color:var(--l);background:#E3F5DE;box-shadow:0 4px 0 var(--l);color:var(--g)}
+.opt.bad{border-color:var(--red);background:#FDE7E8;box-shadow:0 4px 0 var(--red);color:#B3261E;animation:shk .4s}
+@keyframes shk{25%,75%{transform:translateX(-6px)}50%{transform:translateX(6px)}}
+.tag{align-self:flex-start;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:900;background:#EFE7FF;color:#534AB7}
+.top{display:flex;align-items:center;gap:12px}
+.x{border:0;background:none;font-size:22px;font-weight:900;color:#BFC7BE;cursor:pointer;width:28px}
+.bar{flex:1;height:14px;border-radius:999px;background:#E4E4E4;overflow:hidden}.bar i{display:block;height:100%;background:var(--l);border-radius:999px;transition:width .4s}
+.chip{border-radius:999px;padding:4px 10px;font-size:13px;font-weight:900}
+.coin{display:inline-flex;align-items:center;gap:6px;background:#FFF4D6;border-radius:999px;padding:4px 12px 4px 6px;font-weight:900;color:#5C3800}
+.coin i{width:22px;height:22px;border-radius:50%;background:var(--sun);border:2px solid var(--or)}
+/* personagens */
+.av{position:relative;flex:none;width:var(--s);height:var(--s);border-radius:50%;overflow:hidden;background:var(--bgc,#BFE0F4);border:3px solid #222227}
+.av img{position:absolute;left:50%;top:5%;width:112%;transform:translateX(-50%);max-width:none}
+.full{display:block;margin:0 auto;object-fit:contain}
+/* troca de estado sem pulo: só um fade curto entre a animação parada e a de acerto/erro */
+.react img,img.react{animation:swap .3s ease}
+@keyframes swap{from{opacity:.35}to{opacity:1}}
+.bubble{position:relative;background:#fff;border:2px solid #E4E4E4;border-radius:16px;padding:10px 14px;font-weight:700;font-size:15px}
+.bubble b{display:block;font-size:11px;font-weight:900;letter-spacing:.03em}
+.dots{display:inline-flex;gap:4px;padding:6px 0 2px}.dots i{width:8px;height:8px;border-radius:50%;background:#BFC7BE;animation:dot 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-5px);opacity:1}}
+/* folha de retorno */
+.sheet{position:absolute;left:0;right:0;bottom:0;padding:18px 20px 24px;display:flex;flex-direction:column;gap:10px;animation:up .3s ease;z-index:5}
+.sheet.ok{background:#D7F2CF}.sheet.bad{background:#FDE7E8}
+.sheet h3{margin:0;font-size:22px;font-weight:900}.sheet.ok h3{color:var(--g)}.sheet.bad h3{color:#B3261E}
+.sheet p{margin:0;font-weight:700;font-size:14px}.sheet.ok p{color:var(--g)}.sheet.bad p{color:#791F1F}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+.toast{position:absolute;left:50%;top:34%;transform:translateX(-50%);font-size:26px;font-weight:900;color:#fff;background:var(--l);padding:6px 16px;border-radius:999px;box-shadow:0 4px 0 var(--g);animation:rise 1.3s ease forwards;pointer-events:none;width:max-content;max-width:310px;text-align:center;line-height:1.2;z-index:9}
+.dim{position:absolute;inset:0;background:rgba(20,30,18,.5);z-index:4;animation:fadein .25s}
+.tcard.tlock{background:#F0F3EE}.tcard.tlock .av{filter:grayscale(1);opacity:.6}.tcard.tlock .t-m{color:#737873}
+.tcard.tnew{animation:unlock .6s cubic-bezier(.3,1.5,.5,1) both;box-shadow:0 0 0 2px var(--l)}
+@keyframes unlock{0%{opacity:0;transform:translateY(14px) scale(.94)}100%{opacity:1;transform:none}}
+.toast.bad{background:var(--red);box-shadow:0 4px 0 #A32D2D}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,20px) scale(.8)}20%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-60px)}}
+canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+.err{color:#B3261E;font-size:13px;font-weight:800}
+</style>
+<main class="phone" aria-label="Celular com o app">
+  <div class="screen" id="screen"><div class="vp" id="vp"></div><canvas class="fx" id="fx"></canvas></div>
+</main>
+</div>
+
+<style>
+/* home / mapa / trilhas */
+.nav{display:flex;justify-content:space-around;background:#fff;border-top:1px solid #E4E4E4;padding:8px 0 12px;flex:none}
+.nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:800;color:#737873;cursor:pointer;min-width:60px}
+.nav button i{width:24px;height:24px;border-radius:8px;background:#D9DED8}.nav button.on{color:var(--g)}.nav button.on i{background:var(--l)}
+.rings{position:relative;width:104px;height:104px;flex:none}
+.rings svg{width:100%;height:100%;transform:rotate(-90deg)}
+.legend div{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}.legend i{width:12px;height:12px;border-radius:50%}
+.path{position:relative;height:520px}
+.node{position:absolute;width:72px;height:72px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;font-size:30px;color:#fff;font-weight:900}
+.node.done{background:var(--sun);box-shadow:0 6px 0 var(--or)}.node.cur{background:var(--l);box-shadow:0 6px 0 var(--g);width:84px;height:84px;animation:pulse 1.6s infinite}
+.node.chest{background:#B79CF2;box-shadow:0 6px 0 #7C5CC4}.node.lock{background:#E4E4E4;box-shadow:0 6px 0 #BFC7BE;cursor:default;color:#9AA09A}
+@keyframes pulse{50%{box-shadow:0 6px 0 var(--g),0 0 0 12px rgba(76,168,59,.2)}}
+.tcard{display:flex;gap:12px;align-items:center;background:#fff;border-radius:20px;padding:12px;border:0;width:100%;text-align:left;cursor:pointer}
+.ib{width:76px;height:76px;border-radius:18px;display:grid;place-items:center;flex:none;overflow:hidden}
+/* dinâmicas */
+.wghost{position:absolute;z-index:30;pointer-events:none;transform:translate(-50%,-60%) scale(1.1) rotate(-3deg);box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.wchip.lift{opacity:.35}.wchip[data-w]{touch-action:none}
+.blank.over{border-color:#4CA83B;background:#E3F5DE;transform:scale(1.06)}
+.blank{transition:transform .15s,background .15s;display:inline-flex;min-width:96px;height:40px;border:2px dashed #BFC7BE;border-radius:10px;vertical-align:middle;align-items:center;justify-content:center;cursor:pointer;font-weight:800;font-size:15px;padding:0 10px}
+.blank.fill{border:2px solid var(--sky);background:#E6F2FB;color:var(--navy)}
+.blank.on{border-color:var(--sky);background:#F2F8FD;box-shadow:0 0 0 3px rgba(105,173,218,.25)}
+.wchip{border:2px solid #E4E4E4;background:#fff;border-radius:14px;padding:9px 14px;font-weight:800;font-size:15px;box-shadow:0 3px 0 #E4E4E4;cursor:pointer}
+.wchip.used{visibility:hidden}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pairs .opt{justify-content:center;padding:11px}
+.opt.gone{opacity:.25;pointer-events:none;border-color:var(--l);background:#E3F5DE}
+.bins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bin{min-height:210px;border:2px dashed var(--c);border-radius:16px;background:#fff;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:center;font-weight:900;font-size:14px;color:var(--c);transition:.15s}
+.bin.over{background:#F3FAF1;transform:scale(1.03)}
+.bin span{font-size:12px;font-weight:700;color:#2F3A30;background:#F5F7F2;border-radius:8px;padding:5px;width:100%;text-align:center}
+.pool{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:96px;align-content:center}
+.dcard{font:inherit;touch-action:none;cursor:grab;border:2px solid var(--sky);background:#E6F2FB;color:var(--navy);border-radius:14px;padding:10px 13px;font-weight:900;font-size:15px;box-shadow:0 4px 0 var(--sky);user-select:none;transition:transform .15s,box-shadow .15s}
+.dcard.sel{background:var(--sky);color:#fff;transform:translateY(-3px);box-shadow:0 7px 0 #3F86B5}
+.dcard.placed{display:none}
+.dcard.drag{position:absolute;z-index:50;cursor:grabbing;transform:rotate(-4deg);pointer-events:none;margin:0}
+/* match */
+.mb{position:relative;width:322px;height:322px;margin:0 auto;border-radius:18px;background:rgba(11,20,48,.55);border:2px solid #4A5A8C;touch-action:none}
+.pc{position:absolute;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;transition:left .18s,top .18s,transform .15s,opacity .2s;cursor:pointer;border:0;padding:0}
+.pc img{width:34px;height:34px;object-fit:contain;pointer-events:none}
+.pc.sel{transform:scale(1.15);box-shadow:0 0 0 3px #fff}
+.pc.row::after{content:"";position:absolute;inset:0;border-radius:11px;background:repeating-linear-gradient(0deg,transparent 0 8px,rgba(255,255,255,.55) 8px 11px)}
+.pc.bomb{background:conic-gradient(#E5484D,#FFC633,#4CA83B,#69ADDA,#B79CF2,#E5484D)!important}
+.pc.bomb img{display:none}.pc.bomb::after{content:"";width:14px;height:14px;border-radius:50%;background:#fff}
+.pc.pop{transform:scale(0);opacity:0}
+.mhud{display:flex;gap:10px}.mhud>div{background:#FFF7E6;border-radius:16px;padding:8px 12px}
+.big{position:absolute;left:0;right:0;top:44%;text-align:center;font-size:40px;font-weight:900;color:#fff;-webkit-text-stroke:2px #ED900F;text-shadow:0 5px 0 #5C3800;animation:boom .9s ease forwards;pointer-events:none;z-index:8}
+@keyframes boom{0%{transform:scale(.3);opacity:0}30%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:0}}
+/* puzzle */
+.pz{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:312px;height:208px;margin:0 auto;background:#DDE8DA;border-radius:14px;padding:3px;position:relative}
+.tile{border:0;border-radius:6px;background-image:url(img/puzzle.webp);background-size:306px 202px;cursor:pointer;padding:0}
+.tile.sel{outline:3px solid var(--sun);outline-offset:-3px}
+.pzhint{position:absolute;inset:3px;border-radius:12px;background:url(img/puzzle.webp) center/cover;animation:fade 3s forwards}
+@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}
+/* liga */
+.lrow{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;font-weight:800}
+.lrow.me{background:#FFF4D6;outline:2px solid var(--sun)}
+.ini{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:14px;flex:none}
+/* modal de dia completo */
+.dmod{position:absolute;inset:0;z-index:12;background:rgba(15,40,10,.55);display:flex;align-items:center;justify-content:center;padding:18px;animation:fadein .25s}
+.dbox{width:100%;background:#fff;border-radius:28px;padding:20px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3);animation:boxin .45s cubic-bezier(.3,1.5,.5,1)}
+@keyframes boxin{from{opacity:0;transform:translateY(24px) scale(.85)}}
+.dring{position:relative;width:140px;height:140px}.dring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dring circle.f{animation:ringclose .9s cubic-bezier(.4,0,.2,1) both}
+@keyframes ringclose{from{stroke-dashoffset:var(--c)}to{stroke-dashoffset:0}}
+.dav{position:absolute;inset:0;display:grid;place-items:center}
+.dchk{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.dchk span{border-radius:999px;padding:4px 10px;font-size:13px;font-weight:900;color:var(--c);background:color-mix(in srgb,var(--c) 14%,#fff);animation:chkin .35s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes chkin{from{opacity:0;transform:scale(.6)}}
+.dgift{display:flex;align-items:center;gap:10px;width:100%;border:2px dashed var(--or);background:#FFF7E6;border-radius:18px;padding:8px 14px;font:inherit;font-weight:700;font-size:14px;color:#8A5A00;cursor:pointer}
+.dgift:not(.open) .chest{animation:wig 2.2s ease-in-out infinite}.dgift.open{border-style:solid;background:#FFF4D6}
+.gnum{font-size:28px;font-weight:900;color:#ED900F;text-align:right}
+.dgift:focus{outline:none}.dgift:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+/* aba Jogos (réplica do app) */
+.ahdr{display:flex;align-items:center;gap:9px;padding:6px 16px 8px;flex:none}
+.hic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none}
+.hcoin{background:#fff;color:#222227;box-shadow:0 2px 8px rgba(0,0,0,.1);padding:5px 12px 5px 6px;font-size:15px;margin-left:4px}
+.hcoin i{display:grid;place-items:center;font-style:normal;font-weight:900;font-size:13px;color:#fff;background:#FFAD1F;border:0;width:22px;height:22px}
+.gcard{position:relative;flex:none;width:100%;aspect-ratio:355/161;border:0;padding:0;border-radius:16px;overflow:hidden;cursor:pointer;background:linear-gradient(to bottom right,#3C9755,#13391F);text-align:right;transition:transform .12s}
+.gcard:active{transform:scale(.98)}.gcard:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.gart{position:absolute;left:0;top:0;height:100%;width:auto}
+.glogo{position:absolute;top:16px;right:16px;width:50px;height:23px}.glogo img{position:absolute;inset:0;width:100%;height:100%}
+.glogo .gesg{inset:auto;left:19.5px;top:0;width:30.5px;height:13.4px;object-fit:cover}
+.gtit{position:absolute;right:16px;top:50%;transform:translateY(-50%);font:400 24px/1.15 Anton,Impact,sans-serif;color:#fff;letter-spacing:.2px;white-space:nowrap}
+/* baú da figurinha */
+.chestcard{display:flex;align-items:center;gap:12px;width:100%;border:2px dashed #FFC633;background:#1d3d15;color:#E8F7E4;border-radius:18px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.chestcard:not(.done) .chest{animation:wig 2.2s ease-in-out infinite}
+@keyframes wig{0%,70%,100%{transform:none}75%{transform:rotate(-6deg)}82%{transform:rotate(6deg)}89%{transform:rotate(-3deg)}}
+.chest .lid{transform-box:fill-box;transform-origin:100% 100%;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.open .chest .lid{transform:rotate(34deg) translate(4px,-6px)}
+.bau{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 24px 34px;gap:10px;background:radial-gradient(circle at 50% 58%,#356b28,#0f2409 70%);color:#fff;text-align:center;animation:fadein .3s}
+@keyframes fadein{from{opacity:0}}
+.bau .stage{position:relative;width:300px;height:430px;flex:none}
+.bau .rays{position:absolute;left:50%;top:58%;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;background:repeating-conic-gradient(rgba(255,198,51,.32) 0 10deg,transparent 10deg 24deg);opacity:0;transform:scale(.3);transition:opacity .5s,transform .8s;-webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%)}
+.bau.open .rays{opacity:1;transform:scale(1);animation:spin 9s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+.bau .chest{position:absolute;left:50%;bottom:0;margin-left:-110px;z-index:2}
+.bau.shake .chest{animation:shk2 .9s ease}
+@keyframes shk2{10%,50%,90%{transform:rotate(-5deg)}30%,70%{transform:rotate(5deg)}100%{transform:none}}
+.stk{position:absolute;left:50%;bottom:60px;width:170px;margin-left:-85px;padding:8px 8px 10px;border-radius:20px;background:#fff;box-shadow:0 12px 30px rgba(0,0,0,.35);z-index:1;transform:translateY(40px) scale(.2);opacity:0;transition:transform .8s cubic-bezier(.2,1.4,.4,1),opacity .2s}
+.stk .pic{height:170px;border-radius:14px;background:radial-gradient(circle at 50% 40%,#E6D8FF,#B79CF2);overflow:hidden;display:grid;place-items:end center}
+.stk img{height:180px;margin-bottom:-8px}
+.stk b{display:block;color:#534AB7;font-size:13px;margin-top:6px;letter-spacing:.04em}
+.bau.out .stk{opacity:1;transform:translateY(-190px) rotate(-6deg);z-index:3}
+.bau .later{opacity:0;transform:translateY(10px);transition:.4s}.bau.done .later{opacity:1;transform:none}
+.flip{perspective:600px}.fc{width:92px;height:96px;border-radius:14px;border:3px solid var(--sun);display:grid;place-items:center;font-weight:900;cursor:pointer;transition:transform .5s;transform-style:preserve-3d;text-align:center;font-size:13px}
+</style>
+
+<script>
+{
+/* ---------- dados e estado ---------- */
+const G={tupis:125,combo:0,acertos:0,respostas:0,hasCode:false,read:{termos:false,politica:false},agree:false,agree2:false,rings:{a:0,j:0,c:0},predios:2,journeyStart:0,matchDone:false,palmas:{}};
+const TR={ir:'IR',iof:'IOF',icms:'ICMS',ipva:'IPVA',iptu:'IPTU'};
+const TC={ir:'#69ADDA',iof:'#4CA83B',icms:'#ED900F',ipva:'#E5484D',iptu:'#B79CF2'};
+const STEPS=['abertura','conversa','razao','quiz','complete','pares','classifique','decide'];
+G.t1={i:0,ok:0};
+const NAMES={t1:'Trilha 1 · responder de novo',t1fim:'Trilha 1 · resultado',termos:'Termos',texto:'Texto dos termos',codigo:'Código da escola',home:'Home',dia:'Dia completo',trilhas:'Trilhas',mapa:'Mapa da trilha',abertura:'Abertura',conversa:'Conversa',razao:'Quem tem razão',quiz:'Quiz com tempo',complete:'Complete a fala',pares:'Ligue os pares',classifique:'Classifique',decide:'Ajude a decidir',fim:'Fim de jornada',marco:'Prédio construído',jogos:'Jogos',match:'Tributos Match',vitoria:'Vitória no Match',puzzle:'Quebra-cabeça',liga:'Liga da Turma',palmas:'Palmas e duelo'};
+const LANES=[['Entrada e Home',['termos','codigo','home','dia','trilhas','mapa']],['Jornada da Trilha 2 (guia: Alex)',['abertura','conversa','razao','quiz','complete','pares','classifique','decide','fim','marco']],['Jogos e Liga',['jogos','match','puzzle','liga','palmas']]];
+const vp=document.getElementById('vp'),scr=document.getElementById('screen'),fx=document.getElementById('fx');
+const $=(s,r=vp)=>r.querySelector(s),$$=(s,r=vp)=>[...r.querySelectorAll(s)];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let timers=[];const later=(f,ms)=>{const t=setTimeout(f,ms);timers.push(t);return t};
+function clearTimers(){timers.forEach(clearTimeout);timers.forEach(clearInterval);timers=[]}
+
+/* ---------- escala do celular ---------- */
+const fit=()=>{vp.style.transform=`scale(${scr.clientWidth/360})`};new ResizeObserver(fit).observe(scr);
+
+/* ---------- personagens e máquina de estados ---------- */
+const src=(who,s)=>who==='lila'?(s==='success'?'chars/lila_feliz.webp':'chars/lila_idle.gif'):`chars/${who}_${s}.webp`;
+const av=(who,size,role='',bg='#BFE0F4')=>`<div class="av" data-who="${who}" data-role="${role}" style="--s:${size}px;--bgc:${bg}"><img src="${src(who,'idle')}" alt="${who}"></div>`;
+const full=(who,h,role='')=>`<img class="full" data-who="${who}" data-role="${role}" src="${src(who,'idle')}" style="height:${h}px" alt="${who}">`;
+const logEl=document.getElementById('log');
+/* efeitos de som sintetizados (sem arquivos): acerto sobe em arpejo, erro desce em dois tons graves */
+let AC=null,mute=false,lastSnd=0;
+function sfx(kind){if(mute)return;const now=performance.now();if(now-lastSnd<180)return;lastSnd=now;
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  const t0=AC.currentTime,notes=kind==='success'?[[523,0],[659,.08],[784,.16],[1047,.24]]:[[330,0],[247,.16]];
+  for(const [f,d] of notes){const o=AC.createOscillator(),g=AC.createGain();o.type=kind==='success'?'triangle':'square';o.frequency.setValueAtTime(f,t0+d);
+   if(kind!=='success')o.frequency.exponentialRampToValueAtTime(f*.85,t0+d+.18);
+   const v=kind==='success'?.18:.07,len=kind==='success'?.22:.26;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(v,t0+d+.015);g.gain.exponentialRampToValueAtTime(.001,t0+d+len);
+   o.connect(g).connect(AC.destination);o.start(t0+d);o.stop(t0+d+len+.02)}}catch(e){}}
+function SM(state,why,role='guide'){
+  if(role==='guide'&&(state==='success'||state==='fail'))sfx(state);
+  for(const el of $$(`[data-role="${role}"]`)){const img=el.tagName==='IMG'?el:el.querySelector('img');img.src=src(el.dataset.who,state);el.classList.remove('react');void el.offsetWidth;if(state!=='idle')el.classList.add('react');}
+  if(role==='guide'){for(const k of ['idle','success','fail'])document.getElementById('s-'+k).classList.toggle('on',k===state);}
+  if(why){const li=document.createElement('li');li.textContent=why;logEl.prepend(li);while(logEl.children.length>8)logEl.lastChild.remove();}
+}
+function stats(){document.getElementById('p-tupis').textContent=G.tupis;document.getElementById('p-combo').textContent='×'+G.combo;document.getElementById('p-acertos').textContent=G.acertos+'/'+G.respostas;const c=$('.coin b');if(c)c.textContent=G.tupis}
+function toast(t,bad){const d=document.createElement('div');d.className='toast'+(bad?' bad':'');d.textContent=t;vp.appendChild(d);setTimeout(()=>d.remove(),1400)}
+function big(t){const d=document.createElement('div');d.className='big';d.textContent=t;vp.appendChild(d);setTimeout(()=>d.remove(),950)}
+
+/* resultado de uma resposta: atualiza sessão, personagem e mostra a folha */
+function answer(ok,{gain=10,okTitle='Roseli, você acertou em cheio!',okText='',badText='',onNext,onRetry,guideName='Alex'}){
+  G.respostas++;
+  if(ok){G.acertos++;G.combo++;G.tupis+=gain;G.rings.c=Math.min(5,G.rings.c+1);SM('success',`${NAMES[cur]}: certo → ${guideName} em Acerto`);toast(`+${gain} Tupis${G.combo>1?' · ×'+G.combo:''}`);fire('small');}
+  else{G.combo=0;SM('fail',`${NAMES[cur]}: errado → ${guideName} em Erro`);toast('Quase!',true);}
+  stats();
+  const s=document.createElement('div');s.className='sheet '+(ok?'ok':'bad');
+  s.innerHTML=`<span class="t-xs" style="color:${ok?'#4CA83B':'#B3261E'}">${ok?'CORRETO':'ERRADO'}</span><h3>${ok?okTitle:'Que pena, Roseli.'}</h3><p>${ok?okText:'Relaxe, todo mundo erra. '+badText}</p>${ok?`<p style="font-weight:900;color:#4CA83B">+${gain} Tupis${G.combo>1?' · combo ×'+G.combo:''}</p>`:''}<button class="btn ${ok?'':'red'}">${ok?'Continuar':'Tentar de novo'}</button>`;
+  $('.page').appendChild(s);
+  s.querySelector('button').onclick=()=>{if(ok)onNext();else{SM('idle',`${guideName} volta a Parado`);onRetry()}};
+}
+const nextStep=()=>{const i=STEPS.indexOf(cur);go(i<STEPS.length-1?STEPS[i+1]:'fim')};
+const prog=()=>{const i=STEPS.indexOf(cur);return Math.round((i+.5)/STEPS.length*100)};
+const jtop=(tag,extra='')=>`<div class="top"><button class="x" aria-label="Sair da jornada" data-go="mapa">✕</button><div class="bar" role="progressbar" aria-label="Progresso da jornada" aria-valuenow="${prog()}"><i style="width:${prog()}%"></i></div>${G.combo>1?`<span class="chip" style="background:#FFE7CC;color:#ED900F">Combo ×${G.combo}</span>`:''}</div>${extra}<span class="tag">${tag}</span>`;
+
+/* Trilha 1 com os textos do app (lidos no celular): perguntas, opções e explicações sem alteração; a:-1 = pergunta de opinião */
+const T1=[
+{q:'De onde vem o dinheiro para construir escolas e hospitais?',o:['Doações de empresas.','Dos tributos que pagamos.'],a:1,ex:''},
+{q:'Por que é importante pagar tributos em dia?',o:['Deve contribuir para o desenvolvimento do país e a melhoria da qualidade de vida e do meio ambiente.','Serve apenas para evitar que o nome da pessoa fique sujo, sem impacto na vida e no meio ambiente.'],a:0,ex:'Cobrar corretamente e pagar os tributos é essencial para garantir que o governo possa continuar oferecendo serviços públicos e promover mais qualidade de vida para a sociedade.'},
+{q:'É importante exigir a nota fiscal quando compramos algo ou contratamos um serviço?',o:['Não é um documento importante.','Com certeza, a nota fiscal é importante. Ela ajuda a controlar os gastos e os pagamentos de tributos.'],a:1,ex:'A nota fiscal é um documento importante. Ela mostra os tributos cobrados e ajuda a garantir que o dinheiro seja usado corretamente.'},
+{q:'Complete a frase: Lila tem uma casa na cidade e todos os anos precisa pagar o imposto ______ para o seu Município.',o:['IPTU','IPVA','Imposto de Renda','Contribuição de Melhoria'],a:0,ex:'O IPTU (Imposto Predial e Territorial Urbano) é um imposto municipal cobrado de quem é dono ou possui imóvel urbano.'},
+{q:'Para onde vai o dinheiro de impostos (um tipo de tributo)? a) Educação b) Saúde',o:['Alternativas A e B são verdadeiras.','Alternativas A e B são falsas.','Só a alternativa A é verdadeira.','Só a alternativa B é verdadeira.'],a:0,ex:'Para garantir que ninguém fique sem ensino e saúde, a Constituição Federal do Brasil e a lei obrigam os governantes a separarem parte do dinheiro arrecadado com impostos para: a) Educação b) Saúde.'},
+{pre:'O IPTU é um dos impostos que fica 100% no seu Município.',q:'Se você fosse o Prefeito ou Prefeita, qual seria a sua prioridade número 1 para o investimento do IPTU?',o:['Educação','Saúde','Segurança','Infraestrutura'],a:-1,ex:''}];
+/* ---------- telas ---------- */
+const SB='<div class="sb"><span>9:41</span><span>▂▄▆ ◉ ▮</span></div>';
+/* jogos da aba Jogos, na ordem do app; go = tela jogável no protótipo */
+const GAMES=[['slider','Slider Puzzle','slider_puzzle','',715],['memoria','Jogo da Memória','jogo_da_memoria','',575],['caca','Caça-Palavras','caca_palavras','',612],['match','Tributos Match','tributos_match','match',598],['forca','Jogo da Forca','jogo_da_forca','',563],['quebra','Quebra-Cabeça','quebra_cabeca','puzzle',697]];
+/* cabeçalho do app: logo, sobre, notificações, perfil e saldo de Tupis */
+const APPHDR=()=>`<div class="ahdr"><img src="img/jogos/logo_header.webp" alt="Game Levy" style="height:40px"><span class="grow"></span>
+ <span class="hic" style="background:#27521D" aria-label="Sobre"><svg viewBox="0 0 24 24" width="14"><circle cx="12" cy="5" r="2.4" fill="#fff"/><rect x="9.8" y="9.5" width="4.4" height="11" rx="1.6" fill="#fff"/></svg></span>
+ <span class="hic" aria-label="Notificações"><svg viewBox="0 0 24 24" width="22"><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5v4.2L3.6 16.6c-.4.7.1 1.4.9 1.4h15c.8 0 1.3-.7.9-1.4l-1.9-3.4V9A6.5 6.5 0 0 0 12 2.5Zm-2.6 17a2.6 2.6 0 0 0 5.2 0Z" fill="#27521D"/></svg></span>
+ <span class="hic" style="background:#111" aria-label="Perfil"><svg viewBox="0 0 24 24" width="13"><circle cx="12" cy="7.5" r="4.5" fill="#fff"/><path d="M3.5 21c.6-4.6 4.2-7 8.5-7s7.9 2.4 8.5 7Z" fill="#fff"/></svg></span>
+ <span class="coin hcoin"><i>$</i><b>${G.tupis}</b></span></div>`;
+/* baú em SVG: a tampa (.lid) gira na dobradiça para abrir */
+const CHEST=w=>`<svg class="chest" width="${w}" viewBox="0 0 120 100" aria-hidden="true"><rect x="14" y="38" width="92" height="12" fill="#2A1808"/><g class="body"><rect x="10" y="45" width="100" height="50" rx="7" fill="#A0622D" stroke="#4A2C0C" stroke-width="3"/><rect x="11" y="60" width="98" height="7" fill="#FFC633"/><rect x="26" y="46" width="9" height="48" fill="#FFC633"/><rect x="85" y="46" width="9" height="48" fill="#FFC633"/><rect x="51" y="53" width="18" height="20" rx="4" fill="#FFC633" stroke="#4A2C0C" stroke-width="2.5"/><circle cx="60" cy="61" r="2.6" fill="#4A2C0C"/><rect x="58.8" y="61" width="2.4" height="6" fill="#4A2C0C"/></g><g class="lid"><path d="M10 47V31Q10 12 60 12T110 31V47Z" fill="#B8743A" stroke="#4A2C0C" stroke-width="3" stroke-linejoin="round"/><path d="M26 14.5V47M85 14.5V47" stroke="#FFC633" stroke-width="9"/><path d="M10 47V31Q10 12 60 12T110 31V47Z" fill="none" stroke="#4A2C0C" stroke-width="3" stroke-linejoin="round"/></g></svg>`;
+const coin=()=>`<span class="coin"><i></i><b>${G.tupis}</b></span>`;
+const NAV=(on)=>`<nav class="nav">${[['home','Início'],['','Saúde'],['trilhas','EduFiscal'],['','Cultura'],['','ESG'],['jogos','Jogos']].map(([k,t])=>`<button ${k?`data-go="${k}"`:'data-off'} class="${on===k?'on':''}"><i></i>${t}</button>`).join('')}</nav>`;
+const ring=(r,p,c,w)=>{const C=2*Math.PI*r;return `<circle cx="52" cy="52" r="${r}" stroke="${c}" stroke-opacity=".18" stroke-width="${w}" fill="none"/><circle cx="52" cy="52" r="${r}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}" style="transition:stroke-dashoffset .8s"/>`};
+
+const V={
+termos(){return `${SB}<div class="body">
+ <div class="row">${av('maria',64,'narr','#F6DDE7')}<div><div class="t-xl" style="color:#27521D">Eu sou a Maria!</div><div class="t-s">Seus dados pessoais são tratados conforme a LGPD.</div></div></div>
+ <div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="t-s" style="color:#2F3A30">Suas respostas nos ajudam a:</div>${['Personalizar sua experiência no Game Levy;','Liberar funcionalidades e benefícios;','Produzir indicadores estatísticos e anonimizados para os relatórios de ESG e de impacto nos ODS.'].map((t,i)=>`<div class="row" style="align-items:flex-start"><span class="ini" style="background:#4CA83B;width:26px;height:26px;font-size:13px">${i+1}</span><span style="font-weight:700;font-size:15px">${t}</span></div>`).join('')}</div>
+ <div class="t-s">Você pode acessar, corrigir ou revogar sua autorização a qualquer momento.</div>
+ ${[['termos','Termos de Uso'],['politica','Política de Privacidade']].map(([k,t])=>`<button class="opt" data-doc="${k}"><span class="grow">${t}</span><span class="chip" style="background:${G.read[k]?'#E3F5DE':'#F0F3EE'};color:${G.read[k]?'#4CA83B':'#737873'}">${G.read[k]?'✓ lido':'não lido'}</span><span style="font-size:24px;color:#27521D">›</span></button>`).join('')}
+ ${[['agree','Concordo com o uso e tratamento dos meus dados.'],['agree2','Li a Política de Privacidade e Termo de Uso.']].map(([k,t])=>`<label class="row" style="cursor:pointer;font-weight:700;font-size:15px"><input type="checkbox" id="${k}" ${G[k]?'checked':''} style="width:26px;height:26px;flex:none;accent-color:#4CA83B"> ${t}</label>`).join('')}
+ <div class="err" id="err"></div><div class="grow"></div>
+ <button class="btn" id="ok">Confirmar</button><button class="link" id="no">Não concordo</button></div>`},
+texto(){return `${SB}<div class="body"><button class="link" style="align-self:flex-start" id="back">‹ Voltar</button><div class="t-xl">${G.doc==='politica'?'Política de Privacidade':'Termos de Uso'}</div>
+ <div class="bar" style="height:6px;flex:none"><i id="rd" style="width:10%"></i></div>
+ <div id="txt" style="overflow:auto;flex:1;font-size:16px;line-height:1.55;color:#2F3A30">${'<p><b>1. Da função do aplicativo.</b> O Game Levy leva conteúdo de Educação Fiscal ao alcance de todos, com trilhas, jogos e desafios.</p><p><b>2. Do cadastro.</b> Para usar todas as funções, a pessoa informa nome, e-mail e, quando houver, o código da sua instituição de ensino parceira.</p><p><b>3. Dos dados.</b> Os dados servem ao jogo e ao acompanhamento da escola. Texto de exemplo para o protótipo.</p>'.repeat(3)}</div>
+ <button class="btn" id="back2">Voltar ao resumo</button></div>`},
+codigo(){return `${V.trilhas()}<div class="dim"></div><div class="sheet" style="background:#fff;border-radius:28px 28px 0 0;align-items:center;gap:12px">
+ <span style="width:44px;height:5px;border-radius:9px;background:#D9D9D9"></span><img src="img/porquinho.webp" alt="" style="width:96px">
+ <div class="t-l" style="text-align:center;color:#27521D">Você recebeu o código de alguma instituição parceira do Game Levy?</div>
+ <div style="text-align:center;font-weight:600;font-size:15px">Se sim, informe o código recebido para desbloquear módulos. Se não, EduFiscal (1ª trilha), Cultura e Jogos são totalmente gratuitos e não precisam de código!</div>
+ <div class="card" style="background:#F3FAF1;width:100%;font-weight:800;color:#27521D;display:flex;flex-direction:column;gap:4px"><span>✓ Desbloqueie jogos e trilhas</span><span>✓ Selos no seu Passaporte Game Levy</span><span>✓ Liga da sua turma</span></div>
+ <label style="width:100%"><span class="t-xs" style="color:#4CA83B">INFORME O CÓDIGO DA INSTITUIÇÃO</span><input id="code" placeholder="Ex.: RTH442" autocomplete="off" style="width:100%;font:800 17px Nunito;border:2px solid #4CA83B;border-radius:14px;padding:12px 14px;margin-top:4px;text-transform:uppercase"></label>
+ <div class="err" id="err"></div>
+ <button class="btn" id="ok">Confirmar código</button><button class="link" id="no">Continuar sem código</button></div>`},
+home(){const r=G.rings;return `${SB}<div class="body">
+ <div class="row"><span class="ini" style="background:#CFE2CB;width:44px;height:44px;color:#27521D">R</span><div class="grow"><div class="t-l" style="color:#27521D">Olá, Roseli!</div><div class="t-s">Maragogi - AL ${G.hasCode?'· Escola parceira':''}</div></div>${coin()}</div>
+ <div class="card row" style="gap:16px"><div class="rings"><svg viewBox="0 0 104 104">${ring(46,r.a,'#4CA83B',10)}${ring(33,r.j,'#ED900F',10)}${ring(20,r.c/5,'#69ADDA',10)}</svg></div>
+  <div class="grow legend" style="display:flex;flex-direction:column;gap:5px"><div class="t-l">Seu dia</div><div><i style="background:#4CA83B"></i><span class="grow">Aprender</span><b>${r.a}/1</b></div><div><i style="background:#ED900F"></i><span class="grow">Jogar</span><b>${r.j}/1</b></div><div><i style="background:#69ADDA"></i><span class="grow">Acertar</span><b>${r.c}/5</b></div>
+  <span class="chip" style="background:#FFF4D6;color:#8A5A00;font-size:12px;align-self:flex-start">${r.a&&r.j&&r.c>=5?'✓ Dia completo!':'Feche os 3: bônus surpresa'}</span></div></div>
+ <div class="card" style="background:#DDF0F9;padding:0;overflow:hidden"><div class="row" style="padding:14px 16px 0"><div class="t-l grow" style="color:#0F4561">Maragogi está crescendo</div><b style="color:#0F4561;font-size:14px">${G.predios}/5 prédios</b></div>
+  <img src="img/ruas.webp" alt="Cidade" style="width:100%;height:126px;object-fit:contain"><div style="padding:0 16px 14px"><div class="bar" style="background:#fff"><i style="width:${G.predios/5*100}%"></i></div></div></div>
+ ${G.hasCode?`<button class="card row" data-go="mapa" style="border:0;text-align:left;cursor:pointer">${av('alex',58,'guide')}<div class="grow"><div class="t-m">Alex te espera na jornada 5!</div><div class="t-s">Trilha 2 · Cidadania Interativa · 4 de 10 jornadas</div></div></button>
+ <button class="btn" data-go="mapa">Continuar trilha</button>`:`<button class="card row" data-go="trilhas" style="border:0;text-align:left;cursor:pointer">${av('alex',58,'guide')}<div class="grow"><div class="t-m">Alex te espera na Trilha 2!</div><div class="t-s">🔒 Libere com o código da sua escola</div></div></button>
+ <button class="btn" data-go="trilhas">Ver trilhas</button>`}</div>${NAV('home')}`},
+/* sem código só a Trilha 1 é gratuita; o código libera da 2 à 5 */
+trilhas(){const T=[['laura','1','Cidadania Informativa','"Vamos começar do começo?"','#FFE9C2','Concluída'],['alex','2','Cidadania Interativa','"Falta pouco para a escola!"','#DDF0F9','4 de 10'],['mara','3','Cidadania Consciente','"Para onde vai o que pagamos?"','#FFD0D2','Nova'],['ben','4','Cidadania Cultural','"Tributo também é cultura."','#FCE3D6','Nova'],['maria','5','Cidadania Fiscal','"Bora pagar o IPTU em dia?"','#F6DDE7','Nova']];
+ const card=([w,n,t,q,bg,s],i)=>{const lock=!G.hasCode&&n!=='1',fresh=G.justUnlocked&&n!=='1';
+  return `<button class="tcard${lock?' tlock':''}${fresh?' tnew':''}" ${lock?'data-go="codigo"':n==='2'?'data-go="mapa"':`data-tr="${n}"`} style="${fresh?`animation-delay:${i*.12}s`:''}">${av(w,70,'',lock?'#E4E4E4':bg)}<div class="grow"><div class="t-xs" style="color:${lock?'#737873':s==='Concluída'?'#4CA83B':'#ED900F'}">TRILHA ${n} · ${lock?'BLOQUEADA':fresh?'LIBERADA':s.toUpperCase()}</div><div class="t-m" style="line-height:1.2">${t}</div><div class="t-s">${lock?'🔒 Grátis com o código da sua escola':q}</div></div></button>`};
+ return `${SB}<div class="body"><div class="row"><div class="grow"><div class="t-xl" style="color:#27521D">Trilhas de aprendizado</div><div class="t-s">Complete as trilhas para ganhar seus selos. Cada resposta certa vale 10 Tupis.</div></div>${coin()}</div>${card(T[0],0)}
+ ${G.hasCode?'':`<div class="card" style="background:#27521D;color:#fff;display:flex;flex-direction:column;gap:10px"><div class="t-l">Mais 4 trilhas, selos e a Liga da Turma</div><span class="chip" style="background:#FFC633;color:#5C3800;align-self:flex-start">GRÁTIS com o código da sua escola</span><button class="btn sec" data-go="codigo">Acessar grupo</button><span style="font-size:13px;color:#CFE2CB;font-weight:700">Não tem código? Pergunte ao seu professor.</span></div>`}
+ ${T.slice(1).map((x,i)=>card(x,i)).join('')}</div>${NAV('trilhas')}`},
+t1(){const R=G.t1,q=T1[R.i],n=T1.filter(x=>x.a>=0).length;
+ return `${SB}<div class="body"><div class="top"><button class="x" aria-label="Sair da trilha" data-go="trilhas">✕</button><div class="bar" role="progressbar" aria-label="Progresso da trilha" aria-valuenow="${Math.round(R.i/T1.length*100)}"><i style="width:${Math.round((R.i+.5)/T1.length*100)}%"></i></div></div>
+ <span class="tag">TRILHA 1 · RESPONDER NOVAMENTE</span>
+ <div class="row">${av('laura',72,'guide','#FFE9C2')}<div class="bubble grow"><b style="color:#4CA83B">PERGUNTA ${R.i+1} DE ${T1.length}</b>${q.pre?q.pre+' ':''}${q.q}</div></div>
+ <div style="display:flex;flex-direction:column;gap:10px">${q.o.map((o,i)=>`<button class="opt" data-i="${i}"><span class="grow">${o}</span></button>`).join('')}</div>
+ <div class="grow"></div><div class="t-s" style="text-align:center">Acertos nesta tentativa: ${R.ok}/${n}</div><button class="btn" id="v" disabled>Responder</button></div>`},
+t1fim(){const R=G.t1,n=T1.filter(x=>x.a>=0).length,up=R.ok/n>15/21;
+ return `${SB}<div class="body" style="align-items:center;text-align:center;justify-content:center;gap:14px">${av('laura',110,'guide','#FFE9C2')}<div class="t-xs" style="color:#4CA83B">TRILHA 1 · CIDADANIA INFORMATIVA</div><div class="t-xl" style="color:#27521D">Trilha concluída!</div>
+ <div class="row" style="width:100%;gap:8px"><div class="card grow" style="background:#F5F7F2"><div class="t-xs">ANTES</div><div class="t-l">15/21</div><div class="t-s">71%</div></div><div class="card grow" style="background:${up?'#E3F5DE':'#F5F7F2'}"><div class="t-xs">AGORA</div><div class="t-l">${R.ok}/${n}</div><div class="t-s">${Math.round(R.ok/n*100)}%</div></div></div>
+ <div class="t-m" style="color:${up?'#27521D':'#5d6b5a'}">${up?'Você melhorou em relação à primeira vez!':'Cada pergunta ensina alguma coisa. Que tal tentar de novo?'}</div>
+ <button class="btn" id="again">Responder novamente</button><button class="btn sec" data-go="trilhas">Voltar às trilhas</button></div>`},
+mapa(){const nodes=[[130,10,'done'],[70,95,'done'],[150,180,'done'],[205,265,'chest'],[120,350,'cur'],[60,450,'lock']];
+ return `${SB}<div class="body"><button class="card row" data-go="home" style="background:#4CA83B;color:#fff;border:0;text-align:left;cursor:pointer"><div class="grow"><div class="t-xs" style="color:#DDF5D6">TRILHA 2 · GUIA: ALEX</div><div class="t-l">Cidadania Interativa</div><div style="font-size:14px;font-weight:700">Constrói: Escola Municipal</div></div>${av('alex',58,'guide','#fff')}</button>
+ <div class="path">${nodes.map(([x,y,s])=>`<button class="node ${s}" style="left:${x}px;top:${y}px" ${s==='cur'?'data-go="abertura" aria-label="Começar jornada 5"':s==='chest'?'id="chest" aria-label="Baú surpresa"':s==='lock'?'disabled aria-label="Bloqueada"':'aria-label="Feita"'}>${s==='lock'?'🔒':s==='chest'?'?':'★'}</button>`).join('')}
+ <div class="bubble" style="position:absolute;left:210px;top:362px"><b style="color:#4CA83B">JORNADA 5</b>COMEÇAR</div>
+ <div style="position:absolute;left:150px;top:478px" class="chip"><span style="background:#222227;color:#FFC633;padding:6px 10px;border-radius:10px;font-weight:900;font-size:13px">Desafio final · 60 s</span></div></div></div>`},
+abertura(){return `${SB}<div class="body" style="background:#DDF0F9">${jtop('TRILHA 2 · JORNADA 5')}
+ <div class="t-xl" style="color:#0F4561">Como o ICMS vira escola</div>
+ <div class="bubble"><b style="color:#ED900F">ALEX · GUIA</b>Oi, Roseli! Eu sou o Alex. Sabia que parte do que você paga num lanche ajuda a manter a sua escola? Bora descobrir como!</div>
+ <div class="grow" style="display:grid;place-items:end center">${full('alex',300,'guide')}</div>
+ <div class="row">${['8 dinâmicas','com tempo','+40 Tupis'].map(t=>`<span class="chip" style="background:#fff;color:#0F4561">${t}</span>`).join('')}</div>
+ <button class="btn" id="go">Bora, Alex!</button></div>`},
+conversa(){return `${SB}<div class="body">${jtop('CONVERSA')}<div id="chat" style="display:flex;flex-direction:column;gap:10px"></div><div id="q" style="display:none;flex-direction:column;gap:10px"><div class="t-m" style="color:#534AB7">Ajude o Alex a responder o Ben:</div>
+ <button class="opt" data-a="1">Pra cuidar da cidade: ruas, praças, escolas.</button><button class="opt" data-a="0">Vai todo para o governo federal.</button></div><div class="grow"></div><button class="btn" id="v" disabled>Responder</button></div>`},
+razao(){return `${SB}<div class="body">${jtop('QUEM TEM RAZÃO?')}<div class="row">${av('alex',58,'guide')}<div class="t-l grow">O Alex quer saber: quem tem razão?</div></div>
+ <div class="row" style="align-items:stretch">${[['ben','Ben','"Nota fiscal não serve pra nada, é só papel."',0,'#FCE3D6'],['maria','Maria','"Pedir nota fiscal ajuda a arrecadar o que é da cidade e do Estado."',1,'#F6DDE7']].map(([w,n,t,ok,bg])=>`<button class="opt" data-a="${ok}" data-who="${w}" style="flex-direction:column;flex:1;text-align:center;gap:6px;padding:12px 8px">${av(w,96,'g-'+w,bg)}<span class="t-m">${n}</span><span style="font-size:14px;font-weight:700">${t}</span></button>`).join('')}</div>
+ <div class="grow"></div><button class="btn" id="v" disabled>Responder</button></div>`},
+quiz(){return `${SB}<div class="body">${jtop('QUIZ COM TEMPO')}
+ <div class="row"><div class="bar" style="height:10px;background:#FFF4D6"><i id="tb" style="width:100%;background:#4CA83B;transition:width .25s linear,background .3s"></i></div><b id="tt" style="color:#ED900F;width:42px;text-align:right">0:20</b></div>
+ <span class="chip" style="background:#FFF4D6;color:#8A5A00;align-self:flex-start">⏱ Modo desafio: responda rápido e ganhe bônus</span>
+ <div class="row">${av('alex',80,'guide')}<div class="grow"><div class="t-xs" style="color:#4CA83B">PERGUNTA 4.</div><div class="t-m" style="line-height:1.25">O dinheiro que usamos para manter os prédios dos governos e pagar os funcionários públicos vem dos ______ que pagamos.</div></div></div>
+ ${[['Loteria',0],['Tributos',1],['Presentes',0]].map(([t,a])=>`<button class="opt" data-a="${a}">${t}</button>`).join('')}
+ <div class="grow"></div><button class="btn" id="v" disabled>Responder</button></div>`},
+complete(){return `${SB}<div class="body">${jtop('COMPLETE A FALA')}
+ <div class="row">${av('alex',100,'guide')}<div class="bubble grow"><b style="color:#4CA83B">ALEX · GUIA</b>Me ajuda a terminar essa frase?</div></div>
+ <div class="card" style="background:#fff;font-size:18px;font-weight:700;line-height:2.4">O <span class="blank" data-b="0" role="button" tabindex="0" aria-label="Lacuna 1: tributo"></span> é cobrado pelo <span class="blank" data-b="1" role="button" tabindex="0" aria-label="Lacuna 2: quem cobra"></span> e entra no preço do que você compra.</div>
+ <div class="t-xs" style="color:#737873">PALAVRAS · arraste até a lacuna ou toque para preencher</div><div class="row" style="flex-wrap:wrap" id="bank">${['Estado','IPTU','ICMS','Município','União','IR'].map(w=>`<button class="wchip" data-w="${w}">${w}</button>`).join('')}</div>
+ <div class="grow"></div><button class="btn" id="v" disabled>Responder</button></div>`},
+pares(){const L=[['IPTU','m'],['ICMS','e'],['IR','u'],['IPVA','e2']],R=[['Município','m'],['União','u'],['Estado','e'],['Estado','e2']];
+ return `${SB}<div class="body">${jtop('LIGUE OS PARES')}<div class="row">${av('alex',64,'guide')}<div class="t-l grow" id="ph">Quem cobra cada tributo?</div></div>
+ <div class="pairs"><div style="display:flex;flex-direction:column;gap:10px">${L.map(([t,k])=>`<button class="opt" data-side="L" data-k="${k}">${t}</button>`).join('')}</div><div style="display:flex;flex-direction:column;gap:10px">${R.map(([t,k])=>`<button class="opt" data-side="R" data-k="${k}">${t}</button>`).join('')}</div></div>
+ <div class="row"><div class="bar" style="height:10px;background:#FFF4D6"><i id="tb" style="width:100%;background:#FFC633;transition:width 1s linear"></i></div><b id="tt" style="color:#ED900F">1:00</b></div>
+ <div class="t-s" id="pc">0 de 4 pares</div></div>`},
+classifique(){return `${SB}<div class="body">${jtop('CLASSIFIQUE')}<div class="row">${av('alex',64,'guide')}<div class="grow" style="font-weight:700">Arraste cada serviço para a caixa de quem cobra por ele.</div></div>
+ <div class="pool" id="pool"></div><div class="t-s" style="text-align:center">Escolha a ordem: arraste um serviço até a caixa, ou toque nele e depois na caixa.</div>
+ <div class="bins">${[['p','Prefeitura','#4CA83B'],['e','Estado','#ED900F'],['u','União','#69ADDA']].map(([k,n,c])=>`<div class="bin" data-bin="${k}" style="--c:${c}" role="button" tabindex="0">${n}</div>`).join('')}</div><div class="t-s" id="pc">0 de 4</div></div>`},
+decide(){return `${SB}<div class="body" style="background:#FFF7E6">${jtop('AJUDE A DECIDIR')}
+ <div class="card" style="text-align:center">${full('ben',190,'g-ben')}<div style="font-weight:700;font-size:15px;margin-top:6px">O Ben comprou um tênis de R$ 200. O vendedor ofereceu desconto se ele não pedir nota fiscal.</div></div>
+ <div class="row">${av('alex',48,'guide')}<div class="t-m grow">Alex: "O que o Ben deve fazer?"</div></div>
+ <button class="opt" data-a="1">Pedir a nota fiscal</button><button class="opt" data-a="0">Aceitar o desconto sem nota</button><div class="grow"></div><button class="btn" id="v" disabled>Responder</button></div>`},
+fim(){/* se a pessoa pulou direto para cá pelo painel, não há início de jornada: mostra um tempo de exemplo */
+ const sec=G.journeyStart?Math.min(5999,Math.max(1,Math.round((Date.now()-G.journeyStart)/1000))):222;
+ const won=G.tupisStart!=null&&G.journeyStart?Math.max(0,G.tupis-G.tupisStart):G.acertos*10;const pctA=G.respostas?Math.round(G.acertos/G.respostas*100):0;
+ return `${SB}<div class="body" style="align-items:center;text-align:center"><div class="row" style="gap:6px;align-items:flex-end;padding-top:24px" id="stars">${[60,84,60].map((s,i)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="opacity:0;transition:.3s;transform:scale(.3)" data-i="${i}"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z" fill="#FFC633" stroke="#ED900F" stroke-width="1.2"/></svg>`).join('')}</div>
+ <div class="t-xl" style="color:#27521D">Jornada concluída!</div><div class="t-s">Trilha 2 · Cidadania Interativa · Jornada 5</div>
+ <div class="row" style="width:100%">${[['TEMPO',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'),'#FFF4D6','#ED900F'],['ACERTOS',pctA+'%','#E3F5DE','#4CA83B'],['GANHOU','+'+won,'#E6F2FB','#0F4561']].map(([a,b,bg,c])=>`<div class="card grow" style="flex:1 1 0;background:${bg};border:2px solid ${c};padding:10px 6px"><div class="t-xs" style="color:${c}">${a}</div><div style="font-size:24px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums">${b}</div></div>`).join('')}</div>
+ <div class="card row" style="text-align:left;width:100%">${av('alex',60,'guide')}<div class="grow" style="font-weight:800">${pctA>=80?'Você está mandando muito bem! Mais rápido que na semana passada.':'Boa! Revise os erros no modo Revisão para subir sua nota.'}</div></div>
+ <div class="grow"></div><button class="btn sec" id="again">Jogar de novo e bater o recorde</button><button class="btn" id="next">Concluir a trilha</button></div>`},
+marco(){return `${SB}<div class="body" style="background:#27521D;color:#fff;align-items:center;text-align:center">
+ <div class="t-xl" style="color:#FFC633;font-size:30px;padding-top:10px">PRÉDIO CONSTRUÍDO!</div><div style="font-weight:700;color:#E8F7E4">A Escola Municipal de Maragogi ganhou telhado novo com os tributos que você entendeu.</div>
+ <div class="row" style="align-items:flex-end"><img src="img/hospital-escola.webp" alt="Escola" style="width:170px">${full('alex',160,'guide')}</div>
+ <span class="chip" style="background:#fff;color:#27521D;font-size:15px">★ Selo Cidadania Interativa</span><div style="font-weight:800;color:#CFE2CB">Toque para revelar seus prêmios</div>
+ <div class="row flip">${[['+150','Tupis','#fff','#5C3800'],['+1','Prédio na cidade','#4CA83B','#fff']].map(([a,b,bg,c],i)=>`<button class="fc" data-i="${i}" data-bg="${bg}" data-c="${c}" data-a="${a}" data-b="${b}" style="background:#1d3d15;color:#FFC633;font-size:34px">?</button>`).join('')}</div>
+ <button class="chestcard" id="chest">${CHEST(64)}<span class="grow" style="text-align:left"><b style="display:block;color:#FFC633;font-size:16px">Baú da figurinha</b><span id="chestmsg">Tem uma figurinha rara aqui dentro. Toque para abrir!</span></span></button>
+ <div class="grow"></div><button class="btn sun" data-go="home">Voltar para o início</button></div>`},
+/* réplica da aba Jogos do app: mesmas artes, gradiente e título em Anton (GameCardWidget, 355 × 161) */
+jogos(){return `${SB}${APPHDR()}<div class="body" style="gap:14px;padding:8px 12px 18px">${GAMES.map(([k,t,img,go,w])=>`<button class="gcard" data-art="${w/545}" ${go?`data-go="${go}"`:`data-soon="${t}"`} aria-label="${t}"><img class="gart" src="img/jogos/${img}.webp" alt=""><span class="glogo"><img src="img/jogos/logo_game_levy.svg" alt=""><img class="gesg" src="img/jogos/logo_esg_puzzle.webp" alt=""></span><span class="gtit">${t.toUpperCase()}</span></button>`).join('')}</div>${NAV('jogos')}`},
+match(){return `${SB}<div class="body" style="background:linear-gradient(#2B3A78,#121A3A);color:#fff;gap:10px">
+ <div class="row"><button class="x" data-go="jogos" style="color:#fff" aria-label="Voltar para Jogos">‹</button><div class="grow"><div class="t-m">Tributos Match</div><div style="font-size:13px;color:#C9D4F2;font-weight:700">Nível 7 · Ilumine a Rua das Flores</div></div>${coin()}</div>
+ <div class="row" style="background:rgba(255,255,255,.12);border-radius:16px;padding:8px 12px"><div class="bar" style="height:12px;background:#0B1430"><i id="sbar" style="width:0;background:linear-gradient(90deg,#FFC633,#ED900F)"></i></div><b id="score">0</b></div>
+ <div class="mhud"><div class="grow" style="color:#5C3800"><div class="t-xs" style="color:#8A5A00">METAS</div><div class="row" id="goals"></div></div><div style="text-align:center;color:#5C3800"><div class="t-xs" style="color:#8A5A00">MOVIMENTOS</div><div style="font-size:30px;font-weight:900" id="moves">12</div></div></div>
+ <div class="mb" id="mb"></div><div style="text-align:center;font-size:13px;color:#C9D4F2;font-weight:700">Toque em uma peça e depois na vizinha para trocar. Combine 3 ou mais tributos iguais para ganhar pontos. 4 iguais = Nota Fiscal (limpa a linha). 5 = Malha Fina.</div></div>`},
+vitoria(){return `${SB}<div class="body" style="background:linear-gradient(#2B3A78,#121A3A);color:#fff;align-items:center;text-align:center">
+ <div class="row" style="gap:6px;padding-top:16px">★★★</div><div class="t-xl" style="font-size:32px">Parabéns!</div><div style="font-weight:700;color:#C9D4F2">Você completou os objetivos e passou o nível 7!</div>
+ <div class="card" style="color:#0F4561;width:100%"><img src="img/ruas.webp" alt="" style="width:100%;height:140px;object-fit:contain"><div class="t-l">A Rua das Flores ganhou iluminação!</div><div class="row" style="justify-content:center;margin-top:6px"><span class="chip" style="background:#FFF4D6;color:#8A5A00">+60 Tupis</span><span class="chip" style="background:#E3F5DE;color:#27521D">${G.leftMoves||0} movimentos = +${(G.leftMoves||0)*10} bônus</span></div></div>
+ <div class="card row" style="background:#FFF7E6;color:#5C3800;text-align:left;width:100%"><img src="img/t_ipva.webp" style="width:44px" alt=""><div><div class="t-xs" style="color:#ED900F">VOCÊ SABIA?</div><div style="font-size:14px;font-weight:700">IPVA é o Imposto sobre a Propriedade de Veículos Automotores. Quem cobra: Estados e DF.</div></div></div>
+ <div class="grow"></div><button class="btn sec" data-go="puzzle">Próximo desafio</button><button class="btn sun" data-go="match">Tentar novamente</button></div>`},
+puzzle(){return `${SB}<div class="body"><div class="row"><button class="x" data-go="jogos" style="color:#27521D" aria-label="Voltar para Jogos">‹</button><div class="t-l grow">Quebra-cabeça · 9 peças</div><span class="chip" style="background:#FFC633;color:#5C3800" id="pt">0:00</span></div>
+ <div class="t-s">Sem sombra de fundo: observe as peças. Toque em duas para trocar.</div><div class="pz" id="pz"></div>
+ <div class="row"><button class="btn sec grow" id="hint">Ver a imagem a montar</button><span class="chip" style="background:#FFF4D6;color:#ED900F;padding:10px 12px">−10 Tupis</span></div>
+ <div class="card" style="background:#FDE7E8;color:#B3261E;font-weight:800;font-size:13px">Antes: a sombra da imagem no fundo entregava a resposta.</div><div class="t-s" id="pm"></div></div>${NAV('jogos')}`},
+liga(){const me=352+G.acertos*15;const P=[['Ana B.','#69ADDA',420],['Caio M.','#ED900F',395],['Júlia R.','#B79CF2',370],['Você','#4CA83B',me],['Pedro L.','#E5484D',340],['Bia S.','#0F4561',298]].sort((a,b)=>b[2]-a[2]);
+ const meta=Math.min(500,430+G.acertos*5);
+ return `${SB}<div class="body"><div class="row"><div class="grow"><div class="t-xl" style="color:#27521D">Liga Ipê</div><div class="t-s">8º B · Escola Municipal Maragogi</div></div><span class="chip" style="background:#FFE7CC;color:#ED900F">termina em 3 dias</span></div>
+ ${G.hasCode?'':'<div class="card" style="background:#FFF4D6;font-weight:800;color:#5C3800">Prévia: a liga é liberada com o código da escola.</div>'}
+ <div class="card" style="background:#E3F5DE;color:#27521D;font-weight:800;font-size:14px">Os 5 primeiros sobem para a Liga Jatobá. Ninguém desce.</div>
+ <div class="card" style="padding:8px">${P.map(([n,c,p],i)=>`<div class="lrow ${n==='Você'?'me':''}"><b style="width:18px;color:${i<5?'#4CA83B':'#9AA09A'}">${i+1}</b><span class="ini" style="background:${c}">${n[0]}</span><span class="grow">${n}</span><b>${p} pts</b></div>`).join('')}</div>
+ <button class="card" data-go="palmas" style="background:#0F4561;color:#fff;border:0;text-align:left;cursor:pointer"><div class="row"><b class="grow">Meta da turma</b><b style="color:#FFC633">${meta}/500 acertos</b></div><div class="bar" style="background:#25607F;margin:8px 0"><i style="width:${meta/5}%;background:#FFC633"></i></div><span style="font-size:13px;font-weight:700;color:#CFE6F5">Toque para ver palmas e duelo ›</span></button></div>${NAV('liga')}`},
+palmas(){const F=[['ana','Ana terminou a Trilha 3','Cidadania Consciente','#69ADDA'],['caio','Caio bateu o próprio recorde','Quebra-cabeça · 1:21','#ED900F'],['julia','Júlia fechou os 3 anéis','pela 1ª vez esta semana','#B79CF2']];
+ return `${SB}<div class="body"><div class="row"><button class="x" data-go="liga" style="color:#27521D" aria-label="Voltar">‹</button><div class="t-xl grow" style="color:#27521D">Sua turma hoje</div></div>
+ <div class="card row" style="background:#FFF4D6">${av('mara',58,'mara','#FFD0D2')}<div><div class="t-m" style="color:#5C3800">Você recebeu 5 palmas</div><div style="font-size:14px;font-weight:700;color:#8A5A00">por terminar a Trilha 2</div></div></div>
+ ${F.map(([k,t,s,c])=>`<div class="card row"><span class="ini" style="background:${c};width:40px;height:40px">${t[0]}</span><div class="grow"><div style="font-weight:800;font-size:15px">${t}</div><div class="t-s" style="font-size:13px">${s}</div></div><button class="chip" data-palma="${k}" style="border:0;cursor:pointer;min-height:36px;background:${G.palmas[k]?'#E3F5DE':'#4CA83B'};color:${G.palmas[k]?'#4CA83B':'#fff'}">${G.palmas[k]?'Palmas dadas':'Dar palmas'}</button></div>`).join('')}
+ <div class="card" style="background:#222227;color:#fff;display:flex;flex-direction:column;gap:8px"><div class="t-l">Duelo relâmpago · 60 s</div><div style="font-size:14px;color:#D9D9D9;font-weight:700">Desafie o Caio no quiz. Quem vencer ganha +30 Tupis, e ninguém perde nada.</div><button class="btn sun" data-go="quiz">Desafiar</button></div></div>`}
+};
+
+/* ---------- comportamento de cada tela ---------- */
+const H={
+termos(){$$('[data-doc]').forEach(b=>b.onclick=()=>{G.doc=b.dataset.doc;go('texto')});
+ ['agree','agree2'].forEach(k=>$('#'+k).onchange=e=>{G[k]=e.target.checked;$('#err').textContent=''});
+ $('#ok').onclick=()=>{if(!G.agree||!G.agree2){$('#err').textContent='É necessário aceitar os dois itens para continuar.';return}go('codigo')};
+ $('#no').onclick=()=>{$('#err').textContent='Sem concordar com os termos não dá para usar o app.'}},
+texto(){const t=$('#txt');t.onscroll=()=>{$('#rd').style.width=Math.max(10,Math.round((t.scrollTop+t.clientHeight)/t.scrollHeight*100))+'%'};
+ const back=()=>{G.read[G.doc]=true;go('termos')};$('#back').onclick=back;$('#back2').onclick=back},
+codigo(){const i=$('#code');i.oninput=()=>{$('#err').textContent=''};
+ $('#ok').onclick=()=>{const v=i.value.trim();if(v.length<4){$('#err').textContent='Código inválido. Verifique e tente novamente.';i.focus();return}G.hasCode=true;G.justUnlocked=true;go('trilhas');toast('Código validado com sucesso!');fire('big')};
+ $('#no').onclick=()=>{G.hasCode=false;go('trilhas')}},
+t1(){SM('idle');const R=G.t1,q=T1[R.i],v=$('#v');let ch=null,tries=0;
+ $$('.opt[data-i]').forEach(b=>b.onclick=()=>{if($('.sheet'))return;$$('.opt[data-i]').forEach(x=>x.classList.remove('sel','bad'));b.classList.add('sel');ch=b;v.disabled=false});
+ const next=()=>{R.i++;go(R.i<T1.length?'t1':'t1fim')};
+ v.onclick=()=>{if(!ch)return;const i=+ch.dataset.i;
+  /* opinião: não tem certo nem errado, como no app */
+  if(q.a<0){v.style.display='none';const s=document.createElement('div');s.className='sheet ok';s.innerHTML=`<span class="t-xs" style="color:#4CA83B">OBRIGADO!</span><h3>Roseli, sua resposta foi registrada.</h3><button class="btn">Continuar</button>`;$('.page').appendChild(s);SM('success','Opinião registrada');s.querySelector('button').onclick=next;return}
+  const ok=i===q.a;tries++;ch.classList.remove('sel');ch.classList.add(ok?'ok':'bad');v.style.display='none';
+  if(ok&&tries===1)R.ok++;
+  answer(ok,{okTitle:'Roseli, você acertou em cheio!',okText:q.ex,badText:'Escolha outra opção e responda novamente.',guideName:'Laura',
+   onNext:next,onRetry:()=>{$('.sheet')?.remove();ch.disabled=true;ch.classList.remove('bad');ch.style.opacity=.45;ch=null;v.style.display='';v.disabled=true}})}},
+t1fim(){SM('success','Trilha 1 concluída');fire('big');$('#again').onclick=()=>{G.t1={i:0,ok:0};go('t1')}},
+trilhas(){G.justUnlocked=false;
+ /* só a Trilha 2 tem jornada jogável; a 1 (concluída) mostra o resumo do app, e a 3 a 5 avisam */
+ $$('[data-tr]').forEach(c=>c.onclick=()=>{const n=c.dataset.tr;if(n!=='1'){toast('Fora deste protótipo: a jornada jogável é a da Trilha 2');return}
+  const pg=$('.page'),d=document.createElement('div');d.className='dim';const s=document.createElement('div');s.className='sheet';s.style.cssText='background:#fff;border-radius:28px 28px 0 0;align-items:center;gap:10px;text-align:center';
+  s.innerHTML=`${av('laura',84,'','#FFE9C2')}<div class="t-xs" style="color:#4CA83B">TRILHA 1 · CIDADANIA INFORMATIVA</div><div class="t-xl" style="color:#27521D">Trilha concluída!</div><div class="t-s">Você ganhou o Selo Cidadania Informativa.</div>
+   <div class="row" style="width:100%;gap:8px"><div class="card grow" style="background:#F5F7F2;text-align:center"><div class="t-xs">ACERTOS</div><div class="t-l">15/21</div></div><div class="card grow" style="background:#F5F7F2;text-align:center"><div class="t-xs">GANHOU</div><div class="t-l">+160 Tupis</div></div></div>
+   <button class="btn sun" id="t1r">↻ Responder novamente</button><button class="btn" id="t1n">${G.hasCode?'Avançar para a Trilha 2':'Liberar a Trilha 2'}</button><button class="btn sec" id="t1x">Fechar</button>`;
+  pg.append(d,s);const close=()=>{d.remove();s.remove()};d.onclick=close;s.querySelector('#t1x').onclick=close;s.querySelector('#t1r').onclick=()=>{G.t1={i:0,ok:0};go('t1')};s.querySelector('#t1n').onclick=()=>go(G.hasCode?'mapa':'codigo')})},
+home(){SM('idle');const r=G.rings;if(r.a&&r.j&&r.c>=5&&!G.bonus){G.bonus=true;later(dayModal,700)}},
+mapa(){SM('idle');$('#chest').onclick=()=>{const b=5+Math.floor(Math.random()*26);G.tupis+=b;stats();toast(`Baú: +${b} Tupis`);fire('small');$('#chest').classList.replace('chest','done');$('#chest').textContent='★';$('#chest').onclick=null}},
+abertura(){if(!G.journeyStart){G.journeyStart=Date.now();G.tupisStart=G.tupis}SM('idle','Abertura: Alex se apresenta (Parado)');$('#go').onclick=nextStep},
+conversa(){SM('idle');const L=[['ben','Alex, por que a prefeitura cobra IPTU da minha avó?','L','#ED900F','BEN · CONVIDADO'],['alex','Porque ela tem uma casa na cidade! O IPTU é sobre o imóvel.','R','#4CA83B','ALEX · GUIA'],['ben','E pra onde vai esse dinheiro?','L','#ED900F','BEN · CONVIDADO']];
+ const chat=$('#chat'),body=$('.body');
+ const bub=(w,t,side,c,lab,anim=true)=>{const d=document.createElement('div');d.className='row';d.style.cssText=`align-items:flex-end;${side==='R'?'flex-direction:row-reverse;':''}${anim?'animation:in .3s':''}`;d.innerHTML=`${av(w,52,w==='alex'?'guide':'g-ben',w==='alex'?'#BFE0F4':'#FCE3D6')}<div class="bubble" style="max-width:230px"><b style="color:${c}">${lab}</b><span class="msg">${t}</span></div>`;chat.appendChild(d);return d};
+ const down=()=>body.scrollTo({top:body.scrollHeight,behavior:'smooth'});
+ L.forEach((l,i)=>later(()=>bub(...l),300+i*1000));
+ later(()=>{$('#q').style.display='flex'},3300);
+ /* ao responder: a opção escolhida sobe para o chat como fala do Alex, e o Ben digita e reage */
+ pick(async(b,ok)=>{const q=$('#q');await sleep(350);
+  const k=scr.clientWidth/360,from=b.getBoundingClientRect();
+  const row=bub('alex',b.textContent,'R','#4CA83B','ALEX · COM A SUA AJUDA',false);const bb=row.querySelector('.bubble'),to=bb.getBoundingClientRect();
+  b.style.visibility='hidden';q.animate([{opacity:1},{opacity:0}],{duration:250,fill:'forwards'});
+  bb.animate([{transform:`translate(${(from.left-to.left)/k}px,${(from.top-to.top)/k}px)`,transformOrigin:'top left',boxShadow:'0 10px 24px rgba(0,0,0,.18)'},{transform:'none',transformOrigin:'top left',boxShadow:'none'}],{duration:520,easing:'cubic-bezier(.2,.9,.3,1.15)'});
+  row.querySelector('.av').animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'none'}],{duration:300,delay:380,fill:'backwards'});
+  await sleep(560);q.style.display='none';body.style.paddingBottom='300px';down();
+  await sleep(450);const typing=bub('ben','<span class="dots"><i></i><i></i><i></i></span>','L','#ED900F','BEN · CONVIDADO');down();
+  await sleep(1000);typing.querySelector('.msg').textContent=ok?'Ahh, então o IPTU da vó volta pra cidade em ruas, praças e escolas! Valeu, Alex!':'Hmm… todo para o governo federal? Não parece certo, Alex.';
+  SM(ok?'success':'fail','','g-ben');typing.querySelector('.bubble').animate([{transform:'scale(.92)'},{transform:'scale(1.04)'},{transform:'none'}],{duration:320});down();
+  await sleep(900);body.scrollTop=body.scrollHeight},(ok)=>({okText:'O IPTU fica no município e ajuda a cuidar da cidade.',badText:'Dica do Alex: o IPTU é municipal. Pense em quem cuida da sua rua.'}))},
+razao(){SM('idle');pick((b,ok)=>{SM(ok?'success':'fail','',  'g-'+b.dataset.who)},()=>({okText:'A Maria acertou: a nota fiscal garante que o imposto chegue aos cofres públicos.',badText:'Dica do Alex: sem nota, o imposto pode não ser recolhido.'}))},
+quiz(){SM('idle');let left=20;const tb=$('#tb'),tt=$('#tt');
+ const iv=setInterval(()=>{left-=.25;const p=Math.max(0,left/20);tb.style.width=p*100+'%';tb.style.background=p>.5?'#4CA83B':p>.25?'#FFC633':'#E5484D';tt.textContent='0:'+String(Math.ceil(Math.max(0,left))).padStart(2,'0');
+  if(left<=0){clearInterval(iv);if(!$('.sheet')){$$('.opt').forEach(o=>o.disabled=true);answer(false,{badText:'O tempo acabou! No modo desafio, cada segundo vale bônus.',onRetry:()=>go('quiz')})}}},250);timers.push(iv);
+ pick(()=>clearInterval(iv),()=>({gain:10+Math.ceil(left/4),okText:`Os tributos pagos por cidadãos e empresas mantêm os poderes públicos funcionando. Bônus de rapidez: +${Math.ceil(left/4)}.`,badText:'Dica do Alex: pense no que cidadãos e empresas pagam aos governos.'}))},
+complete(){SM('idle');const BL=$$('.blank'),v=$('#v'),WANT=['ICMS','Estado'],w=[null,null];let act=0;
+ /* duas lacunas: a palavra tocada vai para a lacuna marcada; tocar numa lacuna cheia devolve a palavra */
+ const paint=()=>{BL.forEach((b,i)=>{b.textContent=w[i]||'';b.classList.toggle('fill',!!w[i]);b.classList.toggle('on',i===act&&!w[i])});
+  $$('.wchip[data-w]').forEach(c=>c.classList.toggle('used',w.includes(c.dataset.w)));v.disabled=!(w[0]&&w[1])};
+ const next=()=>{const e=w.indexOf(null);act=e<0?act:e};
+ $$('.wchip[data-w]').forEach(c=>{c.onclick=()=>{if(c.dataset.dragged){delete c.dataset.dragged;return}if($('.sheet'))return;w[act]=c.dataset.w;next();paint()};
+  /* arrastar: um fantasma segue o dedo; ao soltar sobre uma lacuna, a palavra entra nela */
+  c.onpointerdown=e=>{if($('.sheet')||c.classList.contains('used'))return;const x0=e.clientX,y0=e.clientY;let g=null,over=null;
+   const k=vp.getBoundingClientRect().width/360,R0=()=>vp.getBoundingClientRect();
+   const hit=(x,y)=>BL.find(b=>{const r=b.getBoundingClientRect();return x>=r.left-8&&x<=r.right+8&&y>=r.top-8&&y<=r.bottom+8});
+   const mv=ev=>{if(!g){if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<6)return;g=c.cloneNode(true);g.className='wchip wghost';vp.appendChild(g);c.classList.add('lift')}
+    const r=R0();g.style.left=(ev.clientX-r.left)/k+'px';g.style.top=(ev.clientY-r.top)/k+'px';
+    const h=hit(ev.clientX,ev.clientY);if(h!==over){over&&over.classList.remove('over');over=h;h&&h.classList.add('over')}};
+   const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(!g)return;
+    g.remove();c.classList.remove('lift');over&&over.classList.remove('over');c.dataset.dragged=1;
+    const h=ev.type==='pointerup'&&hit(ev.clientX,ev.clientY);if(h){const i=+h.dataset.b,o=w.indexOf(c.dataset.w);if(o>=0)w[o]=null;w[i]=c.dataset.w;next();paint();SM('idle')}};
+   addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}});
+ BL.forEach((b,i)=>{b.onclick=()=>{if($('.sheet'))return;w[i]=null;act=i;paint()};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.click()}}});paint();
+ v.onclick=()=>{const okI=w.map((x,i)=>x===WANT[i]),ok=okI[0]&&okI[1];v.style.display='none';BL.forEach((b,i)=>{b.classList.remove('on');b.style.borderColor=okI[i]?'#4CA83B':'#E5484D'});
+  const bad=!okI[0]?`"${w[0]}" não é o tributo que entra no preço do que você compra.`:`"${w[1]}" não cobra o ICMS.`;
+  answer(ok,{okText:'O ICMS é do Estado e vem embutido no preço de quase tudo que você compra.',badText:`${bad} Dica do Alex: o ICMS é estadual.`,onNext:nextStep,onRetry:()=>go('complete')})}},
+pares(){SM('idle');let sel=null,done=0,left=60;const tb=$('#tb'),tt=$('#tt');
+ const iv=setInterval(()=>{left--;tb.style.width=left/60*100+'%';tt.textContent='0:'+String(left).padStart(2,'0');if(left<=0){clearInterval(iv);answer(false,{badText:'O tempo acabou. Tente de novo, você já sabe vários pares!',onRetry:()=>go('pares')})}},1000);timers.push(iv);
+ $$('.pairs .opt').forEach(b=>b.onclick=()=>{
+  if(!sel||sel.dataset.side===b.dataset.side){$$('.pairs .opt.sel').forEach(x=>x.classList.remove('sel'));sel=b;b.classList.add('sel');return}
+  const ok=sel.dataset.k===b.dataset.k;const a=sel;sel=null;a.classList.remove('sel');
+  if(ok){a.classList.add('gone');b.classList.add('gone');done++;$('#pc').textContent=done+' de 4 pares';SM('success',`Ligue os pares: par certo → Alex em Acerto`);later(()=>{if(done<4)SM('idle')},900);
+   if(done===4){clearInterval(iv);G.respostas--;G.acertos--;answer(true,{gain:30,okText:`Todos os pares em ${60-left} s!`,onNext:nextStep})}}
+  else{[a,b].forEach(x=>{x.classList.add('bad');later(()=>x.classList.remove('bad'),600)});G.combo=0;stats();SM('fail','Ligue os pares: par errado → Alex em Erro');
+   $('#ph').textContent=a.textContent==='IR'||b.textContent==='IR'?'Dica: o IR é cobrado pela União.':'Ops… esse par não combina.';later(()=>{SM('idle');$('#ph').textContent='Quem cobra cada tributo?'},1400)}})},
+classifique(){SM('idle');const Q=[['Iluminação da sua rua','p'],['Polícia Militar','e'],['Passaporte','u'],['Coleta de lixo','p']];let done=0,miss=0,sel=null;const pool=$('#pool');
+ /* todos os serviços ficam à vista: a pessoa escolhe a ordem, arrastando ou tocando no serviço e depois na caixa */
+ pool.innerHTML=Q.map(([t,k],n)=>`<button class="dcard" data-k="${k}" data-n="${n}">${t}</button>`).join('');
+ const pickCard=c=>{$$('.dcard.sel').forEach(x=>x.classList.remove('sel'));sel=c&&c!==sel?c:null;if(sel)sel.classList.add('sel')};
+ const drop=(c,k)=>{const ok=c.dataset.k===k;const bin=$(`[data-bin="${k}"]`);pickCard(null);
+  if(ok){bin.insertAdjacentHTML('beforeend',`<span>${c.textContent}</span>`);c.classList.add('placed');done++;$('#pc').textContent=done+' de 4';SM('success','Classifique: caixa certa → Alex em Acerto');later(()=>{if(done<4)SM('idle')},800);
+   if(done===Q.length){G.respostas--;G.acertos--;answer(true,{gain:25,okText:miss?`Feito, com ${miss} tentativa(s) a mais.`:'Tudo na caixa certa de primeira!',onNext:nextStep})}}
+  else{miss++;bin.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:300});c.animate([{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:300});SM('fail','Classifique: caixa errada → Alex em Erro');toast('Outra caixa!',true);later(()=>SM('idle'),1000)}};
+ const binAt=(x,y)=>$$('.bin').find(b=>{const q=b.getBoundingClientRect();return x>q.left&&x<q.right&&y>q.top&&y<q.bottom});
+ $$('.dcard').forEach(c=>{c.onpointerdown=e=>{if($('.sheet')||c.classList.contains('placed'))return;e.preventDefault();c.setPointerCapture(e.pointerId);
+   const k=scr.clientWidth/360,vr=vp.getBoundingClientRect(),r=c.getBoundingClientRect(),ox=(e.clientX-r.left)/k,oy=(e.clientY-r.top)/k,x0=e.clientX,y0=e.clientY;let ghost=null;
+   const mv=ev=>{if(!ghost){if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<6)return;ghost=c.cloneNode(true);ghost.classList.add('drag');ghost.style.width=r.width/k+'px';vp.appendChild(ghost);c.style.visibility='hidden'}
+    ghost.style.left=(ev.clientX-vr.left)/k-ox+'px';ghost.style.top=(ev.clientY-vr.top)/k-oy+'px';const b=binAt(ev.clientX,ev.clientY);$$('.bin').forEach(x=>x.classList.toggle('over',x===b))};
+   c.onpointermove=mv;c.onpointerup=ev=>{c.onpointermove=c.onpointerup=null;$$('.bin').forEach(x=>x.classList.remove('over'));
+    if(!ghost){pickCard(c);return}ghost.remove();c.style.visibility='';const b=binAt(ev.clientX,ev.clientY);if(b)drop(c,b.dataset.bin)}};
+  c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickCard(c)}}});
+ $$('.bin').forEach(b=>{b.onclick=()=>{if(sel)drop(sel,b.dataset.bin);else toast('Escolha um serviço primeiro')};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')b.click()}})},
+decide(){SM('idle');pick((b,ok)=>SM(ok?'success':'fail','','g-ben'),()=>({okText:'Com nota, o imposto chega aos cofres do Estado e do município, e o Ben tem garantia se o tênis der defeito.',badText:'Sem nota, o imposto pode não ser recolhido e o Ben fica sem garantia.'}))},
+fim(){G.rings.a=1;SM('success','Fim de jornada: Alex comemora');$$('#stars svg').forEach((s,i)=>later(()=>{if(i<(G.acertos/Math.max(1,G.respostas)>.6?3:2)){s.style.opacity=1;s.style.transform='scale(1)';fire('small')}else s.style.opacity=.25,s.style.transform='scale(1)'},400+i*450));
+ $('#again').onclick=()=>{G.journeyStart=0;go('abertura')};$('#next').onclick=()=>go('marco')},
+marco(){if(!G.built){G.built=true;G.predios=3;G.tupis+=150;stats()}SM('success','Marco: prédio construído → Alex em Acerto');fire('big');
+ $$('.fc').forEach(c=>c.onclick=()=>{c.style.transform='rotateY(180deg)';later(()=>{c.style.transform='none';c.style.background=c.dataset.bg;c.style.color=c.dataset.c;c.style.fontSize='13px';c.innerHTML=`<span><b style="font-size:22px;display:block">${c.dataset.a}</b>${c.dataset.b}</span>`;fire('small')},250);c.onclick=null});
+ /* baú: abre em tela própria, a figurinha sai de dentro e vai para o álbum */
+ const card=$('#chest');card.onclick=()=>{if(card.classList.contains('done')){toast('Figurinha do Alex no seu álbum');return}
+  const o=document.createElement('div');o.className='bau';o.setAttribute('role','dialog');o.setAttribute('aria-label','Baú da figurinha');
+  o.innerHTML=`<div class="stage"><div class="rays"></div><div class="stk"><div class="pic"><img src="${src('alex','success')}" alt="Alex comemorando"></div><b>FIGURINHA RARA · ALEX</b></div>${CHEST(220)}</div>
+   <div class="later t-xl" style="color:#FFC633">Figurinha rara!</div><div class="later" style="font-weight:700;color:#E8F7E4;margin-top:-6px">Alex, guia da Trilha 2, entrou no seu álbum.</div>
+   <button class="btn sun later" id="keep">Guardar no álbum</button>`;
+  $('.page').appendChild(o);
+  later(()=>o.classList.add('shake'),250);
+  later(()=>{o.classList.remove('shake');o.classList.add('open');fire('burst')},1150);
+  later(()=>{o.classList.add('out');fire('big')},1500);
+  later(()=>o.classList.add('done'),2200);
+  o.querySelector('#keep').onclick=()=>{o.remove();card.classList.add('done','open');$('#chestmsg').textContent='Figurinha do Alex guardada no seu álbum.';toast('Figurinha guardada!')}}},
+jogos(){$$('[data-soon]').forEach(b=>b.onclick=()=>toast('Fora deste protótipo'));
+ /* como o FittedBox do app: o título encolhe para caber à direita da arte, sem invadi-la */
+ const fit=()=>$$('.gcard').forEach(c=>{const t=c.querySelector('.gtit');t.style.fontSize='';const room=c.offsetWidth-c.offsetHeight*+c.dataset.art-8-16;if(t.offsetWidth>room)t.style.fontSize=24*room/t.offsetWidth+'px'});
+ fit();document.fonts&&document.fonts.ready.then(()=>{if(cur==='jogos')fit()})},
+match(){Match.start()},
+vitoria(){G.tupis+=60+(G.leftMoves||0)*10;stats();fire('big')},
+puzzle(){Puzzle.start()},
+liga(){},
+palmas(){SM('success','','mara');$$('[data-palma]').forEach(b=>b.onclick=()=>{G.palmas[b.dataset.palma]=true;toast('👏 Palmas!');go('palmas')})}
+};
+
+/* modal de dia completo: os 3 anéis se fecham, o Alex comemora e o bônus surpresa sai do baú */
+function dayModal(){if(cur!=='home'||$('.dmod'))return;
+ const R=[[62,'#4CA83B'],[47,'#ED900F'],[32,'#69ADDA']];
+ const m=document.createElement('div');m.className='dmod';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label','Dia completo');
+ m.innerHTML=`<div class="dbox"><div class="dring"><svg viewBox="0 0 140 140">${R.map(([r,c],i)=>{const C=(2*Math.PI*r).toFixed(1);return `<circle cx="70" cy="70" r="${r}" stroke="${c}" stroke-opacity=".18" stroke-width="12" fill="none"/><circle class="f" cx="70" cy="70" r="${r}" stroke="${c}" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${C}" style="--c:${C};animation-delay:${.2+i*.25}s"/>`}).join('')}</svg><div class="dav">${av('alex',50,'guide')}</div></div>
+  <div class="t-xs" style="color:#4CA83B">SEU DIA</div><div class="t-xl" style="color:#27521D;margin-top:-6px">Parabéns, Roseli!</div><div style="font-weight:700;color:#5d6b5a;margin-top:-4px">Você fechou os 3 anéis de hoje.</div>
+  <div class="dchk">${[['Aprender','#4CA83B'],['Jogar','#ED900F'],['Acertar 5/5','#69ADDA']].map(([t,c],i)=>`<span style="--c:${c};animation-delay:${.5+i*.25}s">✓ ${t}</span>`).join('')}</div>
+  <button class="dgift" id="gift">${CHEST(66)}<span class="grow" style="text-align:left"><b style="display:block;font-size:16px;color:#5C3800;white-space:nowrap">Bônus surpresa</b><span id="gtxt">Toque para abrir</span></span><b class="gnum" id="gnum"></b></button>
+  <div class="t-s" style="font-size:13px">Amanhã tem anéis novos. Se um dia não fechar, nada se perde.</div>
+  <button class="btn" id="dok">Continuar</button></div>`;
+ $('.page').appendChild(m);deck('dia');SM('success','Dia completo: Alex comemora');fire('big');
+ const g=m.querySelector('#gift');g.onclick=()=>{if(g.classList.contains('open'))return;g.classList.add('open');
+  const b=10+Math.floor(Math.random()*41);G.tupis+=b;stats();fire('burst');m.querySelector('#gtxt').textContent='Adicionado ao seu saldo';
+  const n=m.querySelector('#gnum');let k=0;const iv=setInterval(()=>{k=Math.min(b,k+Math.ceil(b/14));n.textContent='+'+k;if(k>=b)clearInterval(iv)},45);timers.push(iv)};
+ m.querySelector('#dok').onclick=()=>{m.remove();deck('home');SM('idle','Alex volta a Parado')};m.querySelector('#gift').focus()}
+
+/* seleção + verificação para dinâmicas de alternativas */
+function pick(onPick,texts){let chosen=null;const v=$('#v');
+ $$('.opt[data-a]').forEach(b=>b.onclick=()=>{if($('.sheet'))return;$$('.opt[data-a]').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');chosen=b;v.disabled=false});
+ v.onclick=async()=>{if(!chosen||v.style.display==='none')return;const ok=chosen.dataset.a==='1',pg=$('.page');chosen.classList.remove('sel');chosen.classList.add(ok?'ok':'bad');$$('.opt[data-a]').forEach(x=>x.disabled=true);v.style.display='none';
+  await onPick(chosen,ok);if(!pg.isConnected)return;
+  const t=texts(ok);answer(ok,{...t,onNext:nextStep,onRetry:()=>go(cur)})}}
+
+/* ---------- Tributos Match (jogável) ---------- */
+const Match={N:7,types:['icms','ipva','ir','iof','iptu'],
+ start(){this.moves=12;this.score=0;this.goals={icms:8,ipva:5};this.busy=false;this.sel=null;let id=0;this.nid=()=>++id;
+  do{this.b=Array.from({length:49},()=>this.rand())}while(this.find().length);this.render(true);this.hud()},
+ rand(){return{id:this.nid(),t:this.types[Math.floor(Math.random()*5)],sp:null}},
+ hud(){$('#moves').textContent=this.moves;$('#score').textContent=this.score;$('#sbar').style.width=Math.min(100,this.score/30)+'%';
+  $('#goals').innerHTML=Object.entries(this.goals).map(([t,n])=>`<span style="display:flex;flex-direction:column;align-items:center"><img src="img/t_${t}.webp" style="width:32px" alt="${TR[t]}"><b style="color:${n?'#5C3800':'#4CA83B'}">${n?n:'✓'}</b></span>`).join('')},
+ render(first){const mb=$('#mb');if(!mb)return;const seen=new Set();
+  this.b.forEach((p,i)=>{if(!p)return;seen.add(p.id);let el=mb.querySelector(`[data-id="${p.id}"]`);const x=6+(i%7)*44.3,y=6+Math.floor(i/7)*44.3;
+   if(!el){el=document.createElement('button');el.className='pc';el.dataset.id=p.id;el.style.left=x+'px';el.style.top=(first?y:-50)+'px';mb.appendChild(el);el.onclick=()=>this.tap(+el.dataset.id);requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.top=y+'px'}))}else{el.style.left=x+'px';el.style.top=y+'px'}
+   el.style.background=`linear-gradient(${TC[p.t]},color-mix(in srgb,${TC[p.t]} 75%,#000))`;el.innerHTML=`<img src="img/t_${p.t}.webp" alt="${TR[p.t]}">`;el.className='pc'+(p.sp?' '+p.sp:'')+(this.sel===p.id?' sel':'');el.setAttribute('aria-label',TR[p.t]+(p.sp==='row'?' Nota Fiscal':p.sp==='bomb'?' Malha Fina':''))});
+  mb.querySelectorAll('.pc').forEach(el=>{if(!seen.has(+el.dataset.id)){el.classList.add('pop');setTimeout(()=>el.remove(),200)}})},
+ idx(id){return this.b.findIndex(p=>p&&p.id===id)},
+ async tap(id){if(this.busy||this.moves<=0)return;const i=this.idx(id);
+  if(this.sel==null){this.sel=id;this.render();return}
+  const j=this.idx(this.sel);if(i===j){this.sel=null;this.render();return}
+  const adj=(Math.abs(i-j)===1&&Math.floor(i/7)===Math.floor(j/7))||Math.abs(i-j)===7;if(!adj){this.sel=id;this.render();return}
+  this.sel=null;this.busy=true;[this.b[i],this.b[j]]=[this.b[j],this.b[i]];this.render();await sleep(200);
+  const A=this.b[i],B=this.b[j];
+  if(A.sp==='bomb'||B.sp==='bomb'){const bomb=A.sp==='bomb'?A:B,other=A.sp==='bomb'?B:A;this.moves--;big('MALHA FINA!');fire('burst');const kill=new Set(this.b.map((p,k)=>p.t===other.t?k:-1).filter(k=>k>=0));kill.add(this.b.indexOf(bomb));await this.clear(kill);await this.cascade();this.busy=false;this.end();return}
+  if(!this.find().length){[this.b[i],this.b[j]]=[this.b[j],this.b[i]];this.render();this.busy=false;return}
+  this.moves--;this.hud();await this.cascade(j);this.busy=false;this.end()},
+ find(){const runs=[];const at=(r,c)=>this.b[r*7+c];
+  for(let r=0;r<7;r++){let c=0;while(c<7){let e=c;while(e+1<7&&at(r,e+1)&&at(r,c)&&at(r,e+1).t===at(r,c).t)e++;if(e-c>=2)runs.push([...Array(e-c+1)].map((_,k)=>r*7+c+k));c=e+1}}
+  for(let c=0;c<7;c++){let r=0;while(r<7){let e=r;while(e+1<7&&at(e+1,c)&&at(r,c)&&at(e+1,c).t===at(r,c).t)e++;if(e-r>=2)runs.push([...Array(e-r+1)].map((_,k)=>(r+k)*7+c));r=e+1}}
+  return runs},
+ async clear(kill){for(const k of [...kill]){const p=this.b[k];if(p&&p.sp==='row'){for(let c=0;c<7;c++)kill.add(Math.floor(k/7)*7+c);big('NOTA FISCAL!')}}
+  for(const k of kill){const p=this.b[k];if(!p)continue;if(this.goals[p.t])this.goals[p.t]--;this.score+=30;this.b[k]=null}
+  this.render();this.hud();await sleep(220);
+  for(let c=0;c<7;c++){const col=[];for(let r=6;r>=0;r--)if(this.b[r*7+c])col.push(this.b[r*7+c]);for(let r=6;r>=0;r--){this.b[r*7+c]=col.shift()||this.rand()}}
+  this.render();this.hud();await sleep(260)},
+ async cascade(pivot){let n=0;while(true){const runs=this.find();if(!runs.length)break;n++;const kill=new Set();let make=null;
+   for(const run of runs){run.forEach(k=>kill.add(k));if(run.length>=4&&!make){const at=run.includes(pivot)?pivot:run[1];make={at,sp:run.length>=5?'bomb':'row',t:this.b[at].t}}}
+   if(make)kill.delete(make.at);await this.clear(kill);
+   if(make){const p=this.b.findIndex(x=>x&&x===this.b[make.at]);const cell=this.b[make.at];if(cell){cell.sp=make.sp;}this.render();big(make.sp==='bomb'?'MALHA FINA criada!':'NOTA FISCAL criada!')}
+   pivot=-1;if(n>1)big('CASCATA ×'+n)}
+  if(n)this.score+=n*20;this.hud()},
+ end(){const won=Object.values(this.goals).every(v=>v<=0);
+  if(won){G.rings.j=1;G.leftMoves=this.moves;SM('success','Match: metas batidas');later(()=>go('vitoria'),700)}
+  else if(this.moves<=0){const s=$('.page');const d=document.createElement('div');d.className='sheet bad';d.innerHTML='<h3>Poxa, que pena!</h3><p>Seus movimentos acabaram. Tente novamente para coletar os tributos!</p><button class="btn red">Tentar novamente</button>';s.appendChild(d);d.querySelector('button').onclick=()=>go('match')}}
+};
+/* ---------- Quebra-cabeça (jogável) ---------- */
+const Puzzle={start(){this.o=[0,1,2,3,4,5,6,7,8];do{this.o.sort(()=>Math.random()-.5)}while(this.o.every((v,i)=>v===i));this.sel=null;this.t0=Date.now();this.render();
+  const iv=setInterval(()=>{const s=Math.round((Date.now()-this.t0)/1000);const el=$('#pt');if(el)el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);timers.push(iv);this.iv=iv;
+  $('#hint').onclick=()=>{if(G.tupis<10)return;G.tupis-=10;stats();toast('−10 Tupis',true);const h=document.createElement('div');h.className='pzhint';$('#pz').appendChild(h);setTimeout(()=>h.remove(),3000)}},
+ render(){$('#pz').innerHTML=this.o.map((v,i)=>`<button class="tile ${this.sel===i?'sel':''}" data-i="${i}" aria-label="Peça ${v+1}" style="background-position:-${(v%3)*102}px -${Math.floor(v/3)*67.33}px"></button>`).join('');
+  $$('.tile').forEach(t=>t.onclick=()=>{const i=+t.dataset.i;if(this.sel==null){this.sel=i}else{[this.o[i],this.o[this.sel]]=[this.o[this.sel],this.o[i]];this.sel=null}this.render();this.check()})},
+ check(){if(this.o.every((v,i)=>v===i)){clearInterval(this.iv);const s=Math.round((Date.now()-this.t0)/1000);G.rings.j=1;G.tupis+=40;stats();fire('big');$('#pm').innerHTML=`<b style="color:#27521D;font-size:18px">Parabéns! Você completou o quebra-cabeça em ${s} s! +40 Tupis</b>`}}};
+
+/* ---------- apresentação do painel: uma por tela + visão geral ---------- */
+/* autores: sigla → nome, lente em linguagem simples e cor do selo */
+const AUT={D:['Deterding','o que conta como gamificação','#69ADDA'],K:['Kapp','gamificação para aprender','#4CA83B'],H:['Hamari','o que as pesquisas mostram','#B79CF2'],M:['Marczewski','6 perfis de jogador','#ED900F'],C:['Yu-kai Chou','8 motivações','#E5484D']};
+const achip=(k)=>`<span class="achip" style="--c:${AUT[k][2]}">${AUT[k][0]}</span>`;
+/* por tela: título, o que se vê, o que testar, como é no app, o que mudou, pedido da cliente e a teoria (autor + explicação simples) */
+const TELA={
+termos:{tit:'Termos de uso',ver:'A primeira tela do app. A Maria, uma das personagens, resume em 3 pontos o que acontece com os seus dados.',faca:'Toque nas setas para abrir o texto completo e marque as duas caixas para seguir.',antes:'Um texto jurídico longo e duas caixas de aceite. Nenhum personagem.',agora:'Uma personagem apresenta o resumo, e cada parte lida ganha a marca de "lido".',ped:'Termos mais intuitivos',teo:[['K','A história começa na primeira tela. Um personagem que acolhe cria vínculo antes mesmo do conteúdo.'],['C','Pequenas marcas de avanço, como o "lido", ativam a motivação de realização: a de ver que você saiu do lugar.']]},
+texto:{tit:'Texto completo dos termos',ver:'O texto inteiro, com uma barra que mostra quanto falta para terminar.',faca:'Role até o fim e toque em "Voltar ao resumo".',antes:'Texto corrido, sem saber quanto falta.',agora:'Barra de leitura, e a volta ao resumo já marca "lido".',ped:'Termos mais intuitivos',teo:[['D','A barra de progresso é uma peça de jogo usada fora de um jogo, o exemplo mais simples do que é gamificação.']]},
+codigo:{tit:'Código da instituição',ver:'Quem recebeu um código da escola ou instituição libera as outras trilhas. Sem código, a Trilha 1 é grátis.',faca:'Digite um código com 4 letras ou mais, como RTH442, e confirme. Você continua na tela de trilhas e vê as trilhas se abrindo.',antes:'O código aparece como restrição: acesso exclusivo, conteúdo bloqueado.',agora:'O código aparece como presente: mostra o que se ganha, é a entrada para a Liga da Turma e libera as trilhas na sua frente.',ped:'Código = acesso gratuito',teo:[['C','Algo trancado dá vontade de abrir: é a motivação de escassez. Usamos com cuidado, mostrando o que se ganha em vez de só bloquear.'],['M','Para quem gosta de estar com os outros, saber que o código junta você à sua turma é mais um motivo para pedi-lo.']]},
+home:{tit:'Início',ver:'A tela principal. Três anéis mostram as metas do dia (Aprender, Jogar e Acertar 5) e, abaixo, a sua cidade cresce com o que você aprende.',faca:'No painel "Ir para", toque em "Dia completo" para ver o que acontece quando os três anéis fecham.',antes:'Atalhos para cada área, o saldo de Tupis e o Passaporte com a barra de selos.',agora:'Metas pequenas do dia, uma cidade que cresce e um bônus surpresa ao fechar o dia.',ped:'Falta de estímulo',teo:[['C','Ver a cidade crescer mostra para que servem os tributos. É a motivação de significado, a mais forte e a que mais faltava no app.'],['H','Pontos sozinhos perdem a graça com o tempo. Metas pequenas e claras renovam o motivo para voltar.'],['M','Fala com o perfil Filantropo, de quem gosta de sentir que ajuda algo maior.']]},
+dia:{tit:'Dia completo',ver:'Quando os três anéis fecham, abre um parabéns: os anéis se completam, o Alex comemora e um baú guarda um bônus surpresa.',faca:'Toque no baú. O valor aparece contando e entra direto no seu saldo.',antes:'O app não tem meta do dia nem comemoração diária.',agora:'Fechar o dia vira um pequeno evento. E se um dia não fechar, nada se perde.',ped:'Falta de estímulo',teo:[['C','O baú usa a curiosidade: você sabe que vai ganhar, mas não quanto. A surpresa é pequena e tem limite, para não virar aposta.'],['K','Comemorar o esforço reforça o hábito de aprender, desde que ninguém seja punido por falhar um dia.']]},
+trilhas:{tit:'Trilhas de aprendizado',ver:'As cinco trilhas do EduFiscal, cada uma com um personagem guia.',faca:'Sem código, toque numa trilha bloqueada para abrir a janela do código.',antes:'Uma lista de trilhas iguais, sem rosto.',agora:'Cada trilha tem um guia que a pessoa passa a reconhecer, e o cadeado vira convite: "grátis com o código".',ped:'Visual das trilhas',teo:[['K','Personagens e história ajudam a lembrar o conteúdo. A gente aprende melhor com alguém do que com uma lista.'],['C','Ver trilhas para liberar mostra sempre um próximo passo, o que alimenta a motivação de realização.']]},
+t1:{tit:'Trilha 1: responder novamente',ver:'',faca:'Erre de propósito: você pode tentar de novo na mesma pergunta. Só conta como acerto o que sai certo na primeira tentativa.',antes:'Ao abrir uma trilha concluída, o app mostra só o resultado (15/21) e não deixa refazer.',agora:'A pessoa refaz a trilha com as mesmas perguntas e explicações do app, e pode corrigir o erro na hora.',ped:'Responder novamente a mesma trilha',teo:[['K','Poder errar e tentar de novo, sem punição, é o que Kapp chama de liberdade para falhar: é aí que se aprende.'],['C','Comparar a tentativa nova com a primeira mostra progresso real, a motivação de realização.']]},
+t1fim:{tit:'Resultado da nova tentativa',ver:'',faca:'Compare "Antes" e "Agora" e toque em "Responder novamente" para tentar melhorar.',antes:'Só um resultado, sem comparação.',agora:'O resultado novo aparece ao lado do primeiro, mostrando a evolução.',ped:'Responder novamente a mesma trilha',teo:[['H','Mostrar a evolução da pessoa dá mais sentido aos pontos, que sozinhos perdem força.'],['C','Ver o próprio avanço é a motivação de realização no seu melhor uso.']]},
+mapa:{tit:'Mapa da trilha',ver:'A trilha vira um caminho com etapas, um baú e um desafio final.',faca:'Toque no baú para ganhar um prêmio surpresa e veja o que já foi feito e o que falta.',antes:'A trilha é uma lista de perguntas.',agora:'Um caminho visual, com progresso, baú surpresa e um desafio final.',ped:'Falta de estímulo',teo:[['D','Gamificação não é só enfeite. O mapa aplica um princípio de jogo: objetivos claros e progresso à vista.'],['M','Quem gosta de explorar (o Espírito Livre) se anima ao ver o território inteiro.']]},
+abertura:{tit:'Abertura da jornada',ver:'O Alex, guia da Trilha 2, abre a jornada falando o seu nome.',faca:'Comece a jornada e repare como o Alex muda de expressão a cada resposta: parado, feliz ou triste.',antes:'A trilha começa direto na primeira pergunta.',agora:'Um personagem acolhe e explica o objetivo antes das perguntas.',ped:'Personagens em destaque',teo:[['K','Aprender com jogo pede uma história: personagem, desafio e objetivo. A abertura monta esse cenário.'],['C','Você entra numa missão, não numa prova. É a motivação de significado.']]},
+conversa:{tit:'Conversa',ver:'O conteúdo aparece como uma conversa de celular entre personagens, e a pergunta nasce dentro da cena.',faca:'Escolha uma resposta. Ela sobe para o chat e o Ben reage antes do resultado.',antes:'Um texto explicativo seguido de uma pergunta de múltipla escolha.',agora:'Diálogo curto, em balões, e a sua resposta vira parte da história.',ped:'Trilhas mais gamificadas',teo:[['K','Aqui o próprio conteúdo vira jogo. É a diferença entre gamificar "por fora" (pontos em volta) e "por dentro".'],['C','Ver a sua resposta mudar a conversa é retorno imediato, uma das motivações mais saudáveis.']]},
+razao:{tit:'Quem tem razão?',ver:'Dois amigos discordam e você decide quem está certo.',faca:'Escolha um lado. Repare que quem erra é sempre um convidado, nunca o guia.',antes:'Verdadeiro ou falso, com cara de prova.',agora:'A mesma pergunta virou uma discussão entre amigos.',ped:'Trilhas mais gamificadas',teo:[['K','Errar faz parte de aprender com jogo. Aqui quem erra é o personagem, e a pessoa corrige sem medo.'],['M','Uma pergunta com pessoas e opiniões fala com quem gosta de conversa (o Socializador).']]},
+quiz:{tit:'Quiz com tempo',ver:'Uma pergunta com uma barra de tempo que vai do verde ao vermelho.',faca:'Responda rápido para ganhar bônus. Depois erre de propósito para ver a reação do guia.',antes:'Perguntas sem tempo e sem bônus.',agora:'Tempo, bônus por rapidez e sequência de acertos que vale só dentro da partida.',ped:'Contadores de tempo',teo:[['C','O relógio cria urgência. Ela é leve de propósito: ninguém perde nada no dia seguinte.'],['M','Quem gosta de superar o próprio recorde (o Conquistador) tem um alvo claro.']]},
+complete:{tit:'Complete a fala',ver:'A fala do guia tem duas lacunas: o tributo e quem o cobra.',faca:'Arraste uma palavra até a lacuna. Também dá para tocar na palavra: ela vai para a lacuna marcada.',antes:'Múltipla escolha: basta reconhecer a resposta certa.',agora:'Completar obriga a lembrar a resposta, o que fixa melhor.',ped:'Trilhas mais gamificadas',teo:[['K','Buscar a resposta na memória ensina mais do que reconhecê-la numa lista.']]},
+pares:{tit:'Ligue os pares',ver:'Ligue cada tributo ao que ele paga, antes do tempo acabar.',faca:'Faça um par errado: você recebe uma dica e a rodada continua.',antes:'As trilhas não tinham esse tipo de atividade.',agora:'Cada acerto ganha uma pequena comemoração, e cada erro, uma dica.',ped:'Dinâmica e tempo',teo:[['D','Gamificar vai além de dar pontos. Variar os desafios é uma regra básica de design de jogos.'],['C','A reação a cada par é retorno imediato, que mantém a pessoa no ritmo.']]},
+classifique:{tit:'Classifique',ver:'Leve cada tributo para quem o cobra: Município, Estado ou União.',faca:'Escolha a ordem que quiser: toque numa palavra e depois na caixa, ou arraste.',antes:'Arrastar existia só na Trilha 5.',agora:'Arrastar vira uma atividade que pode aparecer em várias trilhas.',ped:'Trilhas mais gamificadas',teo:[['M','Escolher a ordem dá liberdade, o que agrada quem gosta de autonomia (o Espírito Livre).'],['K','Mexer com as mãos torna concreto um conceito abstrato.']]},
+decide:{tit:'Ajude a decidir',ver:'Uma situação do dia a dia em que você ajuda um personagem a tomar uma decisão.',faca:'Escolha uma opção e leia a consequência.',antes:'Perguntas sobre conceitos, fora de contexto.',agora:'O conceito é usado numa situação real, com a consequência explicada.',ped:'Menos cara de prova',teo:[['K','A melhor prova de que alguém aprendeu é usar o conhecimento numa situação realista.'],['C','Ajudar alguém dá sentido à resposta: é a motivação de significado.']]},
+fim:{tit:'Fim da jornada',ver:'O resumo da jornada: tempo, acertos e quantos Tupis você ganhou.',faca:'Repare que o resultado fala da sua evolução, não só de pontos.',antes:'Uma mensagem de parabéns e os pontos.',agora:'Tempo, porcentagem de acertos e comparação com você mesmo.',ped:'Celebração nos marcos',teo:[['H','As pesquisas mostram que pontos não bastam para alguém se sentir capaz. Mostrar a evolução faz esse papel.'],['C','Ver que você ficou melhor é a motivação de realização no seu melhor uso.']]},
+marco:{tit:'Prédio construído',ver:'Ao concluir a trilha, um prédio novo aparece na sua cidade e os prêmios são revelados um a um.',faca:'Vire as cartas dos prêmios e toque no baú para tirar a figurinha.',antes:'O selo da trilha aparece no fim.',agora:'Prêmios revelados em etapas e uma figurinha que sai de um baú para o álbum.',ped:'Explosões de celebração',teo:[['C','Colecionar mexe com a motivação de posse: o que é seu e cresce com você. O baú soma a curiosidade.'],['K','Celebrar marcos reforça a vontade de seguir aprendendo.']]},
+jogos:{tit:'Jogos',ver:'A vitrine com os 6 jogos do app, igual à do celular.',faca:'Abra o Tributos Match ou o Quebra-Cabeça, que funcionam aqui.',antes:'Seis jogos com fases e ajudas compradas com Tupis.',agora:'A vitrine é a mesma. Por dentro, o Tributos Match e o Quebra-Cabeça mudaram.',ped:'Tela de jogos',teo:[['D','Um jogo completo, como o Match, é um jogo educativo, não gamificação. Os dois se completam: o jogo ensina, e a gamificação liga tudo.']]},
+match:{tit:'Tributos Match',ver:'Junte 3 ou mais tributos iguais para cumprir as metas antes que os movimentos acabem.',faca:'Junte 4 iguais para criar a Nota Fiscal e 5 para criar a Malha Fina.',antes:'Tabuleiro com o "Você sabia?" no meio da partida.',agora:'Tabuleiro cheio, peças que caem em cascata, metas e peças especiais com nomes do tema.',ped:'Tributos Match como Candy Crush',teo:[['C','As cascatas trazem imprevisibilidade: você não sabe o que vai cair, e isso prende a atenção.'],['M','Quem gosta de prêmio (o Jogador) e quem gosta de metas (o Conquistador) se sentem atendidos.']]},
+vitoria:{tit:'Vitória no Match',ver:'Ao vencer, os movimentos que sobram viram bônus e aparece um "Você sabia?".',faca:'Leia a curiosidade: agora ela é um prêmio, não uma interrupção.',antes:'O "Você sabia?" interrompia a partida.',agora:'O conteúdo chega como recompensa, no fim.',ped:'Tributos Match',teo:[['K','Conteúdo que interrompe o jogo atrapalha. Ele entra melhor no momento certo.']]},
+puzzle:{tit:'Quebra-Cabeça',ver:'Monte a imagem trocando as peças de lugar.',faca:'Tente sem ajuda. Se quiser, a dica custa 10 Tupis.',antes:'Uma sombra da imagem no fundo deixava tudo fácil demais.',agora:'Sem sombra, o desafio volta. A dica é uma escolha, e tem custo.',ped:'Quebra-cabeça sem sombra',teo:[['C','Vencer um desafio de verdade é o que dá orgulho. Fácil demais não dá.'],['M','Quem quer dominar o jogo (o Conquistador) ganha um desafio real, e quem gosta de escolher (o Espírito Livre) decide se usa a dica.']]},
+liga:{tit:'Liga da Turma',ver:'Um ranking só da sua turma, com cerca de 20 pessoas, que recomeça toda semana.',faca:'Veja a meta coletiva no topo e a sua posição.',antes:'Ranking local e global por acertos, com todas as pessoas.',agora:'Ranking pequeno, semanal e com meta da turma. Ninguém cai de liga.',ped:'Competição e urgência',teo:[['C','Comparar-se com o país inteiro desanima. Com 20 pessoas, todo mundo tem chance real.'],['H','O reconhecimento dos outros aumenta o uso, desde que a disputa pareça justa.']]},
+palmas:{tit:'Palmas e duelo',ver:'Você aplaude o esforço dos colegas e pode chamar alguém para um duelo amistoso.',faca:'Mande palmas para um colega e veja a reação da Mara.',antes:'O app não tem interação entre as pessoas.',agora:'Reconhecimento do esforço e um duelo opcional em que ninguém perde nada.',ped:'Engajamento',teo:[['M','Feito para quem gosta de gente (o Socializador), perfil que quase não tinha espaço no app.'],['H','Receber reconhecimento de outras pessoas aumenta a vontade de continuar.']]}
+};
+/* nota 0 a 5: hoje no app → no protótipo */
+const OCT=[['Significado','sentir que faz parte de algo maior',1,4],['Realização','ver que está progredindo',4,4],['Criatividade e retorno','experimentar e ver o resultado na hora',1,3],['Posse','colecionar e ter coisas suas',3,4],['Social','pertencer, ser reconhecido',1,3],['Escassez','querer o que é raro ou trancado',2,2],['Curiosidade','não saber o que vem',2,3],['Medo de perder','evitar perder o que tem',1,1]];
+const HEX=[['Filantropo','quer ajudar algo maior','Votação cultural e pesquisas, sem ligar ao propósito','Cidade que cresce com os tributos',1],['Socializador','quer estar com os outros','Só o ranking','Liga da turma e palmas',1],['Espírito Livre','quer explorar e escolher','Escolher a área','Mapa, baús e ordem livre',2],['Conquistador','quer dominar desafios','Selos e fases dos jogos','Desafio real e evolução no fim',3],['Jogador','quer prêmios','Tupis, sorteio e ajudas','Baús e bônus surpresa',3],['Disruptor','quer mudar as regras','Nada','Próximo passo: a turma criar perguntas',0]];
+const dots=(n,c)=>`<span class="dots5" aria-label="${n} de 5">${[0,1,2,3,4].map(i=>`<i style="${i<n?`background:${c}`:''}"></i>`).join('')}</span>`;
+const lvl=n=>['nada','pouco','médio','bem'][n];
+/* diagnóstico geral (topo da página): um slide por ponto, com a foto do autor */
+const PH={D:['img/autores/deterding.jpg','Sebastian Deterding','Foto: Wikimedia Commons'],K:['img/autores/kapp.jpg','Karl Kapp','Foto: Commonwealth University'],H:['img/autores/hamari.jpg','Juho Hamari','Foto: Tampere University'],M:['img/autores/marczewski.jpg','Andrzej Marczewski','Foto: Gamified UK'],C:['img/autores/chou.jpg','Yu-kai Chou','Foto: Wikimedia Commons']};
+const HERO=[
+{t:'Diagnóstico geral',h:'Como o Game Levy usa o jogo para ensinar, e o que pode melhorar',fig:'<img class="hfig" src="chars/alex_success.webp" alt="">',b:`<p class="lead">Analisamos o app real com as ideias de 5 pesquisadores de gamificação. Cada slide mostra um ponto, o que ele diz e como o app está.</p><div class="hfaces">${Object.keys(PH).map(k=>`<span><img src="${PH[k][0]}" alt=""><b>${PH[k][1]}</b></span>`).join('')}</div><p class="hint">Avance com as setas ou com as teclas ← e →. Depois, role a página para testar o app.</p>`},
+{t:'A proposta do protótipo',h:'De placar para jornada',fig:'<img class="hfig" src="chars/alex_success.webp" alt="">',b:`<div class="from"><span>Hoje: <b>placar</b></span> pontos, selos e ranking em volta de perguntas com cara de prova <i>→</i> <span class="to">Protótipo: <b>jornada</b></span></div><p>O app continua com Tupis, selos e ranking, mas eles passam a servir a uma jornada com seis ideias:</p><div class="pz-grid">${[['🏙️','Propósito','Sua cidade cresce com o que você aprende: o tributo vira rua, praça e escola.','home'],['💬','História','Personagens conversam e a pergunta nasce dentro da cena.','conversa'],['🗺️','Caminho','A trilha vira um mapa: você vê de onde veio e o que falta.','mapa'],['💪','Competência','No fim, você vê sua evolução, não só pontos.','fim'],['🤝','Convivência','Liga só da turma e palmas pelo esforço.','liga'],['🎁','Surpresa com limite','Baús e bônus do dia, sem punir quem falha.','dia']].map(([e,n,d,k])=>`<button class="pz-card" data-to="${k}"><span class="pz-e">${e}</span><b>${n}</b><span>${d}</span><u>Ver no app →</u></button>`).join('')}</div>`},
+{t:'O que o app tem hoje',h:'A varredura do app',fig:'<div class="hemo">🔎</div>',b:`<ul class="inv"><li><b>🪙 Tupis:</b> a moeda do app. Ganha em trilhas, jogos e pesquisas e gasta em ajudas nos jogos.</li><li><b>🛂 Passaporte com 8 selos:</b> 5 das trilhas do EduFiscal, 1 do ESG, 1 por usar o app (60 acessos de 3 minutos ou mais) e 1 por responder pesquisas.</li><li><b>🏆 Ranking</b> local e global, contado por acertos.</li><li><b>🎮 6 jogos</b> com fases e ajudas.</li><li><b>🗳️ Votação</b> em concursos culturais e <b>sorteio</b> no Tributo Premiado.</li><li><b>📚 Trilhas</b> de perguntas, que dão selo ao final.</li></ul>`},
+{a:'D',t:'Deterding · o que é gamificação',h:'Peças de jogo usadas fora de um jogo',b:`<p>Gamificação é usar elementos de jogo numa atividade que não é jogo. Esses elementos vão do mais visível ao mais profundo:</p><ul class="lv"><li><b>Peças à vista:</b> pontos, selos, ranking.</li><li><b>Regras:</b> tempo, fases, combos.</li><li><b>Princípios:</b> metas claras, desafio na medida, variedade.</li><li><b>Experiência:</b> história, curiosidade, fantasia.</li></ul><div class="cmp"><div class="neg"><b>No app hoje</b>Usa quase só a primeira camada: pontos, selos e ranking.</div><div><b>No protótipo</b>Chega às camadas de baixo: metas do dia, mapa, desafios variados e história.</div></div>`},
+{a:'K',t:'Kapp · aprender com jogos',h:'Gamificar por fora ou por dentro',b:`<div class="cmp"><div><b>Por fora (estrutural)</b>Pontos, selos e ranking em volta do conteúdo, que não muda.<span class="lvtag lv3">No app: forte</span></div><div><b>Por dentro (de conteúdo)</b>O conteúdo vira jogo: história, personagens, desafio, consequência.<span class="lvtag lv1">No app: fraco</span></div></div><p>Hoje, as trilhas funcionam como uma prova: a pessoa lê o conteúdo e depois responde a perguntas soltas, sem história nem personagens. O protótipo mantém o "por fora" e investe no "por dentro": conversa entre personagens, quem tem razão, complete a fala e ajude a decidir.</p><p class="hint">Kapp também lembra: num bom jogo, errar faz parte de aprender.</p>`},
+{a:'H',t:'Hamari · o que as pesquisas mostram',h:'Gamificação funciona? Depende.',b:`<ul class="lv"><li><b>A maioria dos estudos mostra efeito positivo</b>, mas ele depende do contexto e de quem usa.</li><li><b>A novidade passa:</b> pontos e selos animam no começo e cansam depois, se não tiverem significado.</li><li><b>O reconhecimento dos outros ajuda</b> a pessoa a continuar.</li></ul><div class="cmp"><div class="neg"><b>No app hoje</b>Aposta em pontos e selos, que perdem força com o tempo, e quase não tem reconhecimento entre pessoas.</div><div><b>No protótipo</b>Metas do dia, evolução no fim de cada jornada e palmas entre colegas. E tudo precisa ser testado com gente real.</div></div>`},
+{a:'M',t:'Marczewski · Hexad',h:'6 perfis de pessoas: quem o app atende',b:`<div class="hexl">${HEX.map(([n,d,h,p,s])=>`<div class="hrow"><div><b>${n}</b> <small>${d}</small></div><div class="hh"><span class="lv${s}">Hoje: ${lvl(s)}</span> ${h}</div><div class="hp">→ ${p}</div></div>`).join('')}</div>`},
+{a:'C',t:'Yu-kai Chou · Octalysis',h:'8 motivações: hoje × protótipo',b:`<div class="octl"><div class="oh"><span></span><span>Hoje</span><span>Protótipo</span></div>${OCT.map(([n,d,a,b],i)=>`<div class="orow${i>4?' dark':''}"><span><b>${n}</b><small>${d}</small></span>${dots(a,'#8fa58a')}${dots(b,'#4CA83B')}</div>`).join('')}</div><p class="hint">As três últimas pressionam a pessoa. Usamos pouco, de propósito, porque o público é escolar. Atenção ao selo de acessos: contar dias de uso pode virar obrigação.</p>`},
+{t:'Conclusão',h:'7 mudanças, por prioridade',fig:'<div class="hemo">🚀</div>',b:`<ol class="imp"><li><span><b>Propósito:</b> mostrar para onde vai o tributo.</span><button data-to="home">Testar</button></li><li><span><b>Conteúdo como história</b>, com personagens.</span><button data-to="conversa">Testar</button></li><li><span><b>Evolução, não só pontos</b>, no fim de cada jornada.</span><button data-to="fim">Testar</button></li><li><span><b>Convivência em pequena escala:</b> liga da turma e palmas.</span><button data-to="liga">Testar</button></li><li><span><b>Surpresa com limite:</b> baús e bônus do dia.</span><button data-to="dia">Testar</button></li><li><span><b>Desafio de verdade</b>, com ajuda opcional.</span><button data-to="puzzle">Testar</button></li><li><span><b>Sem pressão negativa:</b> nada de perder sequência nem expor quem parou.</span></li></ol><button class="pbtn" data-to="termos">Testar o app desde o início ↓</button>`}
+];
+const HS={i:0};
+function heroRender(dir){const s=HERO[HS.i],b=document.getElementById('hr-body');
+ const fig=s.a?`<figure class="hfig-a"><img src="${PH[s.a][0]}" alt="Foto de ${PH[s.a][1]}"><figcaption><b>${PH[s.a][1]}</b>${AUT[s.a][1]}<small>${PH[s.a][2]}</small></figcaption></figure>`:s.fig;
+ b.className='hr-body'+(dir?' in'+(dir<0?' back':''):'');
+ b.innerHTML=`<div class="hr-side">${fig}</div><div class="hr-main"><div class="dk-k">${s.t} · ${HS.i+1} de ${HERO.length}</div><h2>${s.h}</h2>${s.b}</div>`;
+ document.getElementById('hr-dots').innerHTML=HERO.map((x,i)=>`<button aria-label="Slide ${i+1}: ${x.t}"${i===HS.i?' aria-current="step"':''}></button>`).join('');
+ document.getElementById('hr-prev').disabled=HS.i===0;const nx=document.getElementById('hr-next');nx.disabled=HS.i===HERO.length-1;}
+function heroMove(d){const i=HS.i+d;if(i<0||i>=HERO.length)return;HS.i=i;heroRender(d)}
+/* painel ao lado do celular: o que mudou e por que funciona, da tela aberta */
+const D={k:'termos',i:0};
+function slidesOf(){const s=TELA[D.k];if(!s)return [];
+ return [{t:'O que mudou',b:`<div class="cmp"><div class="neg"><b>No app hoje</b>${s.antes}</div><div><b>No protótipo</b>${s.agora}</div></div><div class="try"><b>👉 Experimente</b>${s.faca}</div><p class="hint">Pedido da cliente: ${s.ped}</p>`},
+  {t:'Por que funciona',b:`<ul class="teo">${s.teo.map(([a,x])=>`<li><span class="tface"><img src="${PH[a][0]}" alt=""></span><div>${achip(a)}<small>${AUT[a][1]}</small><p>${x}</p></div></li>`).join('')}</ul>`}]}
+function deckRender(dir){const S=slidesOf(),el=document.getElementById('deck');if(!S.length){el.hidden=true;return}el.hidden=false;D.i=Math.max(0,Math.min(D.i,S.length-1));const s=S[D.i];
+ document.getElementById('dk-title').textContent=TELA[D.k].tit;
+ const b=document.getElementById('dk-body');b.className='dk-body'+(dir?' in'+(dir<0?' back':''):'');
+ b.innerHTML=`<div class="dk-k">${s.t} · ${D.i+1} de ${S.length}</div>${s.b}`;
+ document.getElementById('dk-dots').innerHTML=S.map((x,i)=>`<button aria-label="${x.t}"${i===D.i?' aria-current="step"':''}></button>`).join('');
+ document.getElementById('dk-prev').disabled=D.i===0;document.getElementById('dk-next').disabled=D.i===S.length-1}
+function deck(k){if(!TELA[k]||D.k===k&&booted&&document.getElementById('dk-body').innerHTML)return;D.k=k;D.i=0;deckRender(1)}
+function deckMove(d){const n=slidesOf().length;const i=D.i+d;if(i<0||i>=n)return;D.i=i;deckRender(d)}
+function openDay(){G.rings={a:1,j:1,c:5};G.bonus=false;go('home')}
+document.getElementById('dk-prev').onclick=()=>deckMove(-1);
+document.getElementById('dk-next').onclick=()=>deckMove(1);
+document.getElementById('dk-dots').onclick=e=>{const b=e.target.closest('button');if(!b)return;deckMove([...b.parentNode.children].indexOf(b)-D.i)};
+document.getElementById('hr-prev').onclick=()=>heroMove(-1);
+document.getElementById('hr-next').onclick=()=>heroMove(1);
+document.getElementById('hr-dots').onclick=e=>{const b=e.target.closest('button');if(!b)return;heroMove([...b.parentNode.children].indexOf(b)-HS.i)};
+document.getElementById('hr-body').addEventListener('click',e=>{const b=e.target.closest('[data-to]');if(!b)return;b.dataset.to==='dia'?openDay():go(b.dataset.to);document.querySelector('.wrap').scrollIntoView({behavior:'smooth'})});
+/* setas do teclado: movem o diagnóstico enquanto ele está à vista; depois, o painel da tela */
+addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable)return;const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;
+ const r=document.getElementById('hero').getBoundingClientRect();(r.bottom>innerHeight*.5?heroMove:deckMove)(d)});
+
+/* ---------- roteador ---------- */
+let cur=null,booted=false;
+function go(k){if(!V[k])return;clearTimers();cur=k;vp.innerHTML=`<div class="page" data-k="${k}">${V[k]()}</div>`;
+ $$('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+ $$('[data-off]').forEach(b=>b.onclick=()=>toast('Fora deste protótipo'));
+ H[k]&&H[k]();stats();if(booted)deck(k);
+ document.querySelectorAll('.chips button').forEach(b=>b.classList.toggle('cur',b.dataset.k===k));
+ document.getElementById('who').textContent=k==='t1'||k==='t1fim'?'Guia: Laura · Trilha 1':STEPS.includes(k)||['fim','marco','mapa'].includes(k)?'Guia: Alex · Trilha 2':k==='palmas'?'Anfitriã: Mara · Liga':k==='termos'?'Narradora: Maria':'Guia: Alex · Trilha 2';
+ try{history.replaceState(null,'','#'+k)}catch(e){}}
+
+/* ---------- confete ---------- */
+let parts=[],raf=0;
+function fire(kind){const r=fx.getBoundingClientRect(),d=devicePixelRatio||1;fx.width=r.width*d;fx.height=r.height*d;const cols=['#FFC633','#4CA83B','#69ADDA','#ED900F','#E5484D','#B79CF2'];const n=kind==='big'?160:kind==='burst'?90:40;
+ for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,sp=4+Math.random()*7;parts.push(kind==='burst'?{x:r.width/2,y:r.height*.55,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,c:cols[i%6],s:4+Math.random()*6,r:0,vr:0,life:55}:{x:Math.random()*r.width,y:-20-Math.random()*r.height*(kind==='big'?.4:.15),vx:(Math.random()-.5)*2,vy:2+Math.random()*3,c:cols[i%6],s:6+Math.random()*6,r:Math.random()*6,vr:(Math.random()-.5)*.3,life:kind==='big'?150:90})}
+ if(!raf)tick()}
+function tick(){const ctx=fx.getContext('2d'),d=devicePixelRatio||1;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,fx.width,fx.height);parts=parts.filter(p=>p.life-->0);
+ for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.06;p.r+=p.vr;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.fillStyle=p.c;ctx.globalAlpha=Math.min(1,p.life/30);ctx.fillRect(-p.s/2,-p.s/3,p.s,p.s*.66);ctx.restore()}
+ raf=parts.length?requestAnimationFrame(tick):0;if(!raf)ctx.clearRect(0,0,fx.width,fx.height)}
+
+/* ---------- painel ---------- */
+document.getElementById('lanes').innerHTML=LANES.map(([t,ks])=>`<div class="lane"><b>${t}</b><div class="chips">${ks.map(k=>`<button data-k="${k}">${NAMES[k]}</button>`).join('')}</div></div>`).join('');
+document.getElementById('lanes').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;
+ /* atalho de demonstração: fecha os 3 anéis e volta à Home, que abre o modal de dia completo */
+ if(b.dataset.k==='dia'){openDay();return}go(b.dataset.k)});
+document.getElementById('snd').onclick=e=>{mute=!mute;e.currentTarget.textContent=mute?'🔇 Som desligado':'🔊 Som ligado';e.currentTarget.setAttribute('aria-pressed',!mute)};
+document.getElementById('restart').onclick=()=>{Object.assign(G,{tupis:125,combo:0,acertos:0,respostas:0,hasCode:false,read:{termos:false,politica:false},agree:false,agree2:false,rings:{a:0,j:0,c:0},predios:2,journeyStart:0,built:false,bonus:false,palmas:{}});logEl.innerHTML='';stats();go('termos')};
+addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(V[k]&&k!==cur)go(k)});
+for(const w of ['alex','ben','laura','mara','maria'])for(const s of ['idle','success','fail']){const i=new Image();i.src=src(w,s)}
+const h=location.hash.slice(1);go(V[h]&&h!=='texto'?h:'termos');booted=true;
+/* abre na visão geral; quem chega direto numa tela vê a apresentação dela */
+deck(cur);heroRender(0);
+}
+</script>
+</body>
+</html>
